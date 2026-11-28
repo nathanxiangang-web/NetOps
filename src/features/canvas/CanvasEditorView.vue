@@ -48,11 +48,25 @@
         <button class="btn ghost small" type="button" :disabled="!canRedo" aria-label="重做下一步" @click="redo">
           重做
         </button>
-        <button class="btn small" type="button" aria-label="立即保存画布" @click="saveNow(true)">保存</button>
+        <span v-if="saveError" class="save-error-flag" role="status" aria-live="polite">保存失败</span>
+        <button
+          class="btn small save-button"
+          :class="{ 'is-dirty': dirty }"
+          type="button"
+          aria-label="立即保存画布"
+          @click="saveNow(true)"
+        >
+          保存
+        </button>
       </div>
     </header>
 
-    <p v-if="saveError" class="canvas-alert" role="alert">{{ saveError }}</p>
+    <div v-if="saveError" class="canvas-alert" role="alert">
+      <span class="canvas-alert-text">{{ saveError }}</span>
+      <button class="btn danger small" type="button" aria-label="重试保存当前画布" @click="saveNow(true)">
+        重试保存
+      </button>
+    </div>
 
     <div class="mobile-panel-bar">
       <button
@@ -347,7 +361,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { RouterLink, useRouter } from 'vue-router'
+import { RouterLink, onBeforeRouteLeave, onBeforeRouteUpdate, useRouter } from 'vue-router'
 import NetworkCanvas from './NetworkCanvas.vue'
 import { getIcon, iconById, iconCategories, iconRegistry } from '@/domain/icons'
 import {
@@ -382,6 +396,8 @@ import { NetOpsStorageError, STORAGE_ERROR_CODES } from '@/storage/errors'
 import type { StorageErrorCode } from '@/storage/errors'
 import { notify } from '@/app/toast'
 
+const SAVE_BLOCKED_MESSAGE = '保存失败，已留在当前画布，请重试或导出备份'
+
 const props = defineProps<{ id: string }>()
 const router = useRouter()
 
@@ -400,6 +416,7 @@ const dirty = ref(false)
 const saveError = ref('')
 const lastSavedAt = ref('')
 const saveTimer = ref<number | null>(null)
+let beforeUnloadAttached = false
 
 const undoStack = ref<PersonalCanvas[]>([])
 const redoStack = ref<PersonalCanvas[]>([])
@@ -437,7 +454,7 @@ const loadErrorTitle = computed(() =>
 
 const saveStatusText = computed(() => {
   if (saveError.value) return '保存失败'
-  if (dirty.value) return '未保存'
+  if (dirty.value) return '待保存'
   if (lastSavedAt.value) return `已保存 ${lastSavedAt.value}`
   return '尚未保存'
 })
@@ -515,7 +532,7 @@ function clearSaveTimer(): void {
   }
 }
 
-function loadCurrentCanvas(): void {
+function loadCurrentCanvas(id: string = props.id): void {
   clearSaveTimer()
   loading.value = true
   loadError.value = ''
@@ -528,7 +545,7 @@ function loadCurrentCanvas(): void {
   saveError.value = ''
   lastSavedAt.value = ''
   try {
-    const loaded = loadCanvas(props.id)
+    const loaded = loadCanvas(id)
     canvas.value = loaded
     lastSavedAt.value = formatClock(loaded.updatedAt)
   } catch (error) {
@@ -539,7 +556,22 @@ function loadCurrentCanvas(): void {
   }
 }
 
-watch(() => props.id, loadCurrentCanvas, { immediate: true })
+watch(
+  () => props.id,
+  (nextId, previousId) => {
+    if (previousId === undefined) {
+      loadCurrentCanvas(nextId)
+      return
+    }
+    if (nextId === previousId) return
+    if (dirty.value && !flushDirty()) {
+      markSaveBlocked()
+      return
+    }
+    loadCurrentCanvas(nextId)
+  },
+  { immediate: true },
+)
 
 function pushHistory(snapshot: PersonalCanvas): void {
   undoStack.value.push(deepClone(snapshot))
@@ -564,9 +596,8 @@ function commit(next: PersonalCanvas): void {
   scheduleAutosave()
 }
 
-function saveNow(force = false): void {
-  if (!canvas.value) return
-  if (!force && !dirty.value) return
+function persistCanvas(): boolean {
+  if (!canvas.value) return true
   clearSaveTimer()
   try {
     const saved = saveCanvas(canvas.value)
@@ -574,11 +605,66 @@ function saveNow(force = false): void {
     lastSavedAt.value = formatClock(saved.updatedAt)
     dirty.value = false
     saveError.value = ''
+    detachBeforeUnload()
+    return true
   } catch (error) {
     saveError.value = describeError(error)
     notify(saveError.value, 'error')
+    return false
   }
 }
+
+function flushDirty(): boolean {
+  if (!dirty.value) return true
+  return persistCanvas()
+}
+
+function saveNow(force = false): boolean {
+  if (!canvas.value) return true
+  if (!force && !dirty.value) return true
+  return persistCanvas()
+}
+
+function markSaveBlocked(): void {
+  const detail = saveError.value
+  saveError.value = detail ? `${SAVE_BLOCKED_MESSAGE}（${detail}）` : SAVE_BLOCKED_MESSAGE
+}
+
+function handleBeforeUnload(event: BeforeUnloadEvent): void {
+  if (!dirty.value) return
+  event.preventDefault()
+  event.returnValue = ''
+}
+
+function attachBeforeUnload(): void {
+  if (beforeUnloadAttached || typeof window === 'undefined') return
+  window.addEventListener('beforeunload', handleBeforeUnload)
+  beforeUnloadAttached = true
+}
+
+function detachBeforeUnload(): void {
+  if (!beforeUnloadAttached || typeof window === 'undefined') return
+  window.removeEventListener('beforeunload', handleBeforeUnload)
+  beforeUnloadAttached = false
+}
+
+watch(dirty, (isDirty) => {
+  if (isDirty) attachBeforeUnload()
+  else detachBeforeUnload()
+})
+
+onBeforeRouteUpdate((to, from) => {
+  if (to.params.id === from.params.id) return true
+  if (flushDirty()) return true
+  markSaveBlocked()
+  return false
+})
+
+onBeforeRouteLeave(() => {
+  if (flushDirty()) return true
+  markSaveBlocked()
+  return false
+})
 
 function undo(): void {
   const previous = undoStack.value.pop()
@@ -922,13 +1008,10 @@ onMounted(() => {
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', handleKeydown)
   clearSaveTimer()
-  if (canvas.value && dirty.value) {
-    try {
-      saveCanvas(canvas.value)
-    } catch {
-      return
-    }
+  if (dirty.value && !flushDirty()) {
+    notify('离开画布时仍有未保存内容，保存失败，请重新打开后重试或导出备份', 'error')
   }
+  detachBeforeUnload()
 })
 
 nextTick(() => {
@@ -1087,7 +1170,24 @@ nextTick(() => {
   margin-left: auto;
 }
 
+.save-error-flag {
+  color: var(--danger);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.save-button.is-dirty {
+  border-color: var(--accent-line);
+  box-shadow: inset 0 0 0 1px var(--accent-line);
+}
+
 .canvas-alert {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
   margin: 0 0 12px;
   padding: 9px 13px;
   border: 1px solid rgba(255, 125, 147, 0.35);
@@ -1095,6 +1195,11 @@ nextTick(() => {
   background: var(--danger-wash);
   color: var(--danger);
   font-size: 13px;
+}
+
+.canvas-alert-text {
+  flex: 1 1 260px;
+  line-height: 1.6;
 }
 
 .mobile-panel-bar {

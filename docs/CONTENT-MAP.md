@@ -113,3 +113,10 @@
 - 未进行 5 人真实用户试学，未收集学习效果数据。
 - 未对 HCIA/HCIP/HCIE-Datacom 做覆盖率测算，不声明覆盖全部 HCIE 技术或等同官方培训。
 - 无真实用户试学、无 Firefox/WebKit 全矩阵、无移动端完整编辑验证。
+
+## V0.2 校订
+
+- 13 门课程逐门校订记录见 [CONTENT-REVIEW-V0.2.md](CONTENT-REVIEW-V0.2.md)。
+- 5 门有修正：`l1-ping-path`、`l2-loop-stp`、`l3-static-return`、`l4-mpls-vpn`、`l4-ha-security`。
+- 8 门复核未改：`l1-read-topology`、`l2-vlan-trunk`、`l3-ospf-convergence`、`l5-zero-trust`、`l5-cloud-desktop`、`l5-observability`、`l5-data-continuity`、`l5-signature`。
+- 统计不变：13 门课程、13 套拓扑、78 步、5 条路径、49 个 topicId、26 个挑战、19 个图标；未新增课程或实验验证。

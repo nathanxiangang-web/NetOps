@@ -4,8 +4,18 @@ import { notify } from '@/app/toast'
 import type { Challenge } from '@/domain/types'
 import { getProgress, markCourseChallenge } from '@/storage/localStore'
 
-const props = defineProps<{ challenge: Challenge; courseId: string }>()
-const emit = defineEmits<{ attempted: [] }>()
+interface ReviewStep {
+  id: string
+  title: string
+}
+
+const props = withDefaults(
+  defineProps<{ challenge: Challenge; courseId: string; steps?: ReviewStep[] }>(),
+  {
+    steps: () => [],
+  },
+)
+const emit = defineEmits<{ attempted: []; 'review-step': [id: string] }>()
 
 const selectedOptionId = ref('')
 const submitted = ref(false)
@@ -18,6 +28,10 @@ const selectedOption = computed(() =>
   props.challenge.options?.find((option) => option.id === selectedOptionId.value),
 )
 const isCorrect = computed(() => selectedOption.value?.correct === true)
+const wrongOption = computed(() => (submitted.value && !isCorrect.value ? selectedOption.value : undefined))
+const showReview = computed(
+  () => props.steps.length > 0 && (submitted.value || showExplanation.value || attempted.value),
+)
 
 onMounted(() => {
   try {
@@ -66,6 +80,14 @@ function optionClass(optionId: string, correct: boolean | undefined) {
     wrong: submitted.value && selectedOptionId.value === optionId && correct !== true,
   }
 }
+
+function reviewStep(stepId: string) {
+  emit('review-step', stepId)
+}
+
+function stepLabel(index: number): string {
+  return String(index + 1).padStart(2, '0')
+}
 </script>
 
 <template>
@@ -98,7 +120,7 @@ function optionClass(optionId: string, correct: boolean | undefined) {
       </div>
 
       <div v-if="submitted" class="challenge-result" :class="isCorrect ? 'ok' : 'bad'">
-        {{ isCorrect ? '回答正确。可以重试，但本机会保留“已尝试”标记。' : '回答不正确。查看逐项解释后可重新作答。' }}
+        {{ isCorrect ? '回答正确。可以重试，但本机会保留“已尝试”标记。' : '回答不正确。先看所选选项的原因，再回看相关步骤。' }}
       </div>
 
       <div class="challenge-actions">
@@ -117,12 +139,16 @@ function optionClass(optionId: string, correct: boolean | undefined) {
       </div>
 
       <template v-if="submitted">
+        <p v-if="wrongOption" class="challenge-wrong-reason">
+          <b>为什么这个选项不对</b>
+          {{ wrongOption.label }}：{{ wrongOption.explanation }}
+        </p>
+        <p class="challenge-explanation">{{ challenge.explanation }}</p>
         <ul class="challenge-explanations">
           <li v-for="option in challenge.options" :key="option.id">
             <b>{{ option.label }}</b>：{{ option.explanation }}
           </li>
         </ul>
-        <p class="challenge-explanation">{{ challenge.explanation }}</p>
       </template>
     </template>
 
@@ -153,6 +179,107 @@ function optionClass(optionId: string, correct: boolean | undefined) {
       </div>
     </template>
 
+    <div v-if="showReview" class="challenge-review">
+      <p class="challenge-review-title">回看步骤</p>
+      <div class="challenge-review-list">
+        <button
+          v-for="(step, index) in steps"
+          :key="step.id"
+          type="button"
+          class="challenge-review-step"
+          :aria-label="`回看第 ${stepLabel(index)} 步：${step.title}`"
+          @click="reviewStep(step.id)"
+        >
+          <span class="challenge-review-index">{{ stepLabel(index) }}</span>
+          <span class="challenge-review-text">{{ step.title }}</span>
+        </button>
+      </div>
+    </div>
+
     <p v-if="storageIssue" class="challenge-hint">{{ storageIssue }}：本机记录可能不会保留。</p>
   </article>
 </template>
+
+<style scoped>
+.challenge-wrong-reason {
+  margin: 0;
+  padding: 9px 11px;
+  border-left: 2px solid var(--danger);
+  border-radius: 0 var(--radius-xs) var(--radius-xs) 0;
+  background: var(--danger-wash);
+  color: var(--muted-strong);
+  font-size: 11px;
+  line-height: 1.75;
+}
+
+.challenge-wrong-reason b {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--danger);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+}
+
+.challenge-review {
+  display: grid;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--border);
+}
+
+.challenge-review-title {
+  margin: 0;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+}
+
+.challenge-review-list {
+  display: grid;
+  gap: 4px;
+}
+
+.challenge-review-step {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 5px 7px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--muted-strong);
+  font-size: 11px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.challenge-review-step:hover,
+.challenge-review-step:focus-visible {
+  border-color: var(--accent-line);
+  background: var(--accent-wash);
+  color: var(--accent);
+}
+
+.challenge-review-index {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  flex: 0 0 20px;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 9px;
+}
+
+.challenge-review-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+</style>

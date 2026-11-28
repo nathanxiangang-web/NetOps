@@ -1,6 +1,6 @@
 {
   "name": "netops",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "description": "NetOps 网络拓扑学习与自由画布",

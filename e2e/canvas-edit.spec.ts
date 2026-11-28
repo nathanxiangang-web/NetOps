@@ -53,6 +53,14 @@ async function readFirstNodePosition(page: Page): Promise<{ x: number; y: number
   })
 }
 
+async function readStoredCanvasNodeCount(page: Page, canvasId: string): Promise<number> {
+  return page.evaluate((id) => {
+    const raw = localStorage.getItem(`netops.canvas.v1.${id}`)
+    if (raw === null) return -1
+    return (JSON.parse(raw) as { nodes: unknown[] }).nodes.length
+  }, canvasId)
+}
+
 test('编辑画布：网格放置、手动连线、备注持久化', async ({ page }) => {
   await page.goto('/#/canvas')
   await page.getByRole('button', { name: '新建空白画布', exact: true }).click()
@@ -166,4 +174,32 @@ test('编辑画布：节点拖拽仍生效并持久化位置', async ({ page }) 
   console.log(
     `[canvas] 拖拽前=${JSON.stringify(before)} 拖拽后=${JSON.stringify(afterDrag)} 刷新后=${JSON.stringify(afterReload)}`,
   )
+})
+test('快速离开前保存：面包屑返回时立即持久化', async ({ page }) => {
+  await page.goto('/#/canvas')
+  await page.getByRole('button', { name: '新建空白画布', exact: true }).click()
+  await expect(page).toHaveURL(/#\/canvas\/canvas-/)
+  const canvasId = page.url().split('/').pop() ?? ''
+  expect(canvasId).toMatch(/^canvas-/)
+
+  await page.getByRole('button', { name: '添加 路由器', exact: true }).click()
+  await expect(page.locator('.vue-flow__node')).toHaveCount(1)
+  await expect(page.locator('.save-status')).toHaveText('待保存')
+  expect(
+    await readStoredCanvasNodeCount(page, canvasId),
+    '800ms 自动保存尚未触发，离开前 localStorage 应仍是空画布',
+  ).toBe(0)
+
+  await page.locator('.editor-topbar .breadcrumb').getByRole('link', { name: '我的画布' }).click()
+  await expect(page).toHaveURL(/#\/canvas$/)
+  await expect(page.locator('.canvas-card')).toHaveCount(1)
+  expect(
+    await readStoredCanvasNodeCount(page, canvasId),
+    'onBeforeRouteLeave 应在路由离开前保存新增节点',
+  ).toBe(1)
+
+  await page.locator('.canvas-card').getByRole('link', { name: /打开画布/ }).click()
+  await expect(page).toHaveURL(new RegExp(`#/canvas/${canvasId}$`))
+  await expect(page.locator('.vue-flow__node')).toHaveCount(1)
+  console.log(`[canvas] 快速离开前保存 canvasId=${canvasId} storedNodes=1 reopenedNodes=1`)
 })

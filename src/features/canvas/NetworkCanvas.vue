@@ -1,6 +1,7 @@
 <template>
   <div class="netops-flow-shell" @dragover.prevent @drop="handleDrop">
     <VueFlow
+      :id="flowId"
       v-model:nodes="flowNodes"
       v-model:edges="flowEdges"
       :node-types="nodeTypes"
@@ -38,7 +39,7 @@
       </span>
     </div>
 
-    <div class="netops-flow-toolbar" role="toolbar" aria-label="画布视图控制">
+    <div v-if="showViewportControls" class="netops-flow-toolbar" role="toolbar" aria-label="画布视图控制">
       <button class="flow-tool" type="button" aria-label="缩小画布" title="缩小" @click="zoomIn">
         −
       </button>
@@ -110,6 +111,7 @@ const props = withDefaults(
     selectedNodeId?: string
     selectedEdgeId?: string
     fitViewPadding?: number
+    showViewportControls?: boolean
   }>(),
   {
     zones: () => [],
@@ -118,6 +120,7 @@ const props = withDefaults(
     selectedNodeId: undefined,
     selectedEdgeId: undefined,
     fitViewPadding: 0.18,
+    showViewportControls: true,
   },
 )
 
@@ -137,7 +140,8 @@ const nodeTypes = {
 
 const FIT_VIEW_MAX_ZOOM = 1.15
 
-const api = useVueFlow()
+const flowId = `netops-${props.mode}-${props.topologyId}`
+const api = useVueFlow(flowId)
 const flowNodes = ref<FlowNode[]>([])
 const flowEdges = ref<FlowEdge[]>([])
 const draggingNodeId = ref<string | null>(null)
@@ -342,6 +346,10 @@ function getViewport(): ViewportTransform {
   return api.getViewport()
 }
 
+function getZoomPercent(): number {
+  return zoomPercent.value
+}
+
 function getCanvasRect(): DOMRect | null {
   return api.vueFlowRef?.value?.getBoundingClientRect() ?? null
 }
@@ -386,5 +394,6 @@ defineExpose({
   screenToFlow,
   getViewport,
   getCanvasRect,
+  getZoomPercent,
 })
 </script>
