@@ -37,7 +37,7 @@ test('课程主流程：步骤、理论、实验、挑战与复制画布', async
   await expect(stepTitle).toHaveText('先判断同网段还是跨网段')
 
   await page.getByRole('button', { name: '下一步', exact: true }).click()
-  await expect(stepTitle).toHaveText('AR 找的是网关，不是远端主机')
+  await expect(stepTitle).toHaveText('ARP 找的是网关，不是远端主机')
   await page.getByRole('button', { name: '下一步', exact: true }).click()
   await expect(stepTitle).toHaveText('交换机只按 MAC 学习和转发')
   await expect(stepMark).toContainText('03')
@@ -62,6 +62,15 @@ test('课程主流程：步骤、理论、实验、挑战与复制画布', async
   await challenge.getByRole('button', { name: '提交答案' }).click()
   await expect(challenge.locator('.challenge-explanations')).toBeVisible()
   await expect(challenge.locator('.challenge-explanation').first()).toBeVisible()
+  await expect(challenge.locator('.challenge-wrong-reason')).toBeVisible()
+  const challengeReview = challenge.locator('.challenge-review')
+  await expect(challengeReview).toBeVisible()
+  await challengeReview.locator('.challenge-review-step').first().click()
+  await expect(stepTitle).toHaveText('先判断同网段还是跨网段')
+  await expect(page.getByRole('tab', { name: '通俗讲解', exact: true })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  )
 
   await page.getByRole('button', { name: '复制为我的画布' }).first().click()
   await expect(page).toHaveURL(/#\/canvas\/canvas-/)
@@ -105,7 +114,122 @@ test('全屏看图：zoom 可读、Esc 关闭并归还焦点', async ({ page }) 
   await page.keyboard.press('Escape')
   await expect(dialog).toBeHidden()
   await expect(trigger).toBeFocused()
-  await expect(page.locator('.step-title')).toHaveText('AR 找的是网关，不是远端主机')
+  await expect(page.locator('.step-title')).toHaveText('ARP 找的是网关，不是远端主机')
+
+  expect(external, `页面不应访问外部网络：${external.join(', ')}`).toEqual([])
+})
+
+test('课程完成与移动端学习：完成卡片、移动端切换与主画布可读性', async ({ page }) => {
+  const external = trackExternalRequests(page)
+
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  await page.goto('/#/learn/l1-ping-path')
+
+  const navSteps = page.locator('.workbench-nav .nav-button')
+  await expect(navSteps).toHaveCount(6)
+  await navSteps.nth(5).click()
+  await expect(page.locator('.step-title')).toHaveText('按层取证，而不是靠猜')
+
+  const completion = page.locator('.completion-card')
+  await expect(completion).toBeVisible()
+  await expect(completion).toContainText('推荐下一课')
+  const nextCourseLink = completion.locator('.completion-next a')
+  await expect(nextCourseLink).toBeVisible()
+  await expect(nextCourseLink).toHaveAttribute('href', /l1-read-topology/)
+
+  const desktopStage = page.locator('.canvas-stage')
+  const desktopNodes = desktopStage.locator('.vue-flow__node')
+  await expect(desktopNodes).toHaveCount(6)
+  await expect(desktopStage.locator('.netops-flow-toolbar')).toHaveCount(0)
+  const desktopStageBox = await desktopStage.boundingBox()
+  expect(desktopStageBox).not.toBeNull()
+  const desktopWidths: number[] = []
+  for (let index = 0; index < 6; index += 1) {
+    const nodeBox = await desktopNodes.nth(index).boundingBox()
+    expect(nodeBox).not.toBeNull()
+    const box = nodeBox!
+    const stage = desktopStageBox!
+    expect(box.x, `节点 ${index} 左边界应在画布内`).toBeGreaterThanOrEqual(stage.x - 1)
+    expect(box.y, `节点 ${index} 上边界应在画布内`).toBeGreaterThanOrEqual(stage.y - 1)
+    expect(box.x + box.width, `节点 ${index} 右边界应在画布内`).toBeLessThanOrEqual(
+      stage.x + stage.width + 1,
+    )
+    expect(box.y + box.height, `节点 ${index} 下边界应在画布内`).toBeLessThanOrEqual(
+      stage.y + stage.height + 1,
+    )
+    desktopWidths.push(box.width)
+  }
+  console.log(
+    `[course] desktop 1440 ping stage=${JSON.stringify(desktopStageBox)} nodeWidths=${desktopWidths.join(',')}`,
+  )
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.reload()
+  await expect(page.locator('h1.course-title')).toContainText('Ping')
+  const paneToggle = page.locator('.mobile-pane-toggle')
+  await expect(paneToggle.getByRole('tab', { name: '拓扑', exact: true })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  )
+
+  const overflow = await page.evaluate(() => ({
+    scrollWidth: document.documentElement.scrollWidth,
+    innerWidth: window.innerWidth,
+  }))
+  expect(
+    overflow.scrollWidth,
+    `移动端不应横向溢出：${JSON.stringify(overflow)}`,
+  ).toBeLessThanOrEqual(overflow.innerWidth + 1)
+
+  const mobileStage = page.locator('.canvas-stage')
+  const mobileNodes = mobileStage.locator('.vue-flow__node')
+  await expect(mobileNodes).toHaveCount(6)
+  await expect(mobileStage.locator('.netops-flow-toolbar')).toHaveCount(0)
+  await expect
+    .poll(
+      async () => {
+        const box = await mobileNodes.first().boundingBox()
+        return box?.width ?? 0
+      },
+      { message: '移动端 Ping 主画布节点宽度应达到 110px' },
+    )
+    .toBeGreaterThanOrEqual(110)
+
+  const mobileWidths: number[] = []
+  for (let index = 0; index < 6; index += 1) {
+    const box = await mobileNodes.nth(index).boundingBox()
+    expect(box).not.toBeNull()
+    mobileWidths.push(box!.width)
+  }
+  console.log(
+    `[course] mobile 390x844 ping nodeWidths=${mobileWidths.join(',')} min=${Math.min(...mobileWidths)}`,
+  )
+
+
+  await expect(paneToggle).toBeVisible()
+  await paneToggle.getByRole('tab', { name: '讲解', exact: true }).click()
+  await expect(page.locator('.workbench-explain')).toBeVisible()
+
+  const mobileCompletion = page.locator('.completion-card')
+  await expect(mobileCompletion).toBeVisible()
+  await mobileCompletion.getByRole('button', { name: '复练' }).click()
+  await expect(page.locator('.step-title')).toHaveText('先判断同网段还是跨网段')
+  await page.getByRole('button', { name: '下一步', exact: true }).click()
+  await expect(page.locator('.step-title')).toHaveText('ARP 找的是网关，不是远端主机')
+
+  await paneToggle.getByRole('tab', { name: '拓扑', exact: true }).click()
+  await expect(page.locator('.workbench-canvas')).toBeVisible()
+  await paneToggle.getByRole('tab', { name: '讲解', exact: true }).click()
+  await expect(page.locator('.workbench-explain')).toBeVisible()
+  await expect(page.locator('.workbench-canvas')).toBeHidden()
+
+  await paneToggle.getByRole('tab', { name: '拓扑', exact: true }).click()
+  await page.getByRole('button', { name: '全屏看图' }).click()
+  const dialog = page.getByRole('dialog', { name: '一次 Ping 的完整旅程' })
+  await expect(dialog).toBeVisible()
+  await expect(dialog.locator('.flow-zoom')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
 
   expect(external, `页面不应访问外部网络：${external.join(', ')}`).toEqual([])
 })

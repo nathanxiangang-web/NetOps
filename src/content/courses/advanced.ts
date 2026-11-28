@@ -10,7 +10,7 @@ export const advancedCourses: Course[] = [
     goals: [
       '说明 CE、PE、P 三类设备在同一张骨干中的职责边界。',
       '解释 VRF、RD、RT 各自解决隔离、标识、引入中的哪一类问题。',
-      '描述 MP-BGP VPNv4 路由与 LDP 传输标签如何配合形成内外层标签转发。',
+      '描述本课 PE 间 MP-BGP VPNv4 地址族路由与 LDP 传输标签如何配合形成内外层标签转发。',
       '从入口 VRF 到回程路由逐跳核对一次跨租户访问失败的原因。',
     ],
     prerequisites: ['l3-ospf-convergence'],
@@ -49,9 +49,9 @@ export const advancedCourses: Course[] = [
       },
       {
         id: 'mpls-step-vpnv4',
-        title: 'MP-BGP 只传 VPNv4 路由',
-        plainText: 'PE 之间建立 MP-BGP 会话，把各 VRF 的路由加上 RD 后作为 VPNv4 路由互相传递。P 设备不参与这个会话，也不保存客户路由。',
-        professionalText: 'MP-BGP 通过多协议扩展承载 VPNv4 地址族，PE 之间通常使用环回口建立 IBGP 会话。路由传递的是 VPNv4 前缀、下一跳、RD 与 RT 等属性。P 设备只做标签转发，因此客户路由规模不会压到核心。',
+        title: '本课 PE 间使用 VPNv4 地址族',
+        plainText: 'PE 之间建立 MP-BGP 会话。在本课的 L3VPN 场景里启用 VPNv4 地址族，把各 VRF 的路由加上 RD 后作为 VPNv4 路由互相传递。MP-BGP 是承载多地址族的扩展框架，IPv4、IPv6、EVPN 等都可作为地址族；本课只讨论 L3VPN 的 VPNv4。P 设备不参与这个会话，也不保存客户路由。',
+        professionalText: 'MP-BGP 通过多协议扩展在同一 BGP 会话中承载多种地址族，例如 IPv4、IPv6、VPNv4、EVPN 等；本课只启用并讨论 VPNv4。PE 之间通常使用环回口建立 IBGP 会话，路由传递的是 VPNv4 前缀、下一跳、RD 与 RT 等属性。P 设备只做标签转发，因此客户路由规模不会压到核心。',
         focusNodeIds: ['pe-1', 'p-1', 'p-2', 'pe-2'],
         focusEdgeIds: ['mpls-pe1-p1', 'mpls-p1-p2', 'mpls-p2-pe2'],
         evidenceText: '在 PE 上确认 VPNv4 邻居状态与收到的路由数量，在 P 上确认没有 VPNv4 邻居。',
@@ -108,9 +108,9 @@ export const advancedCourses: Course[] = [
         heading: '从控制面看路由如何跨骨干',
         paragraphs: [
           'PE 从 CE 学到私网路由后，将其放入对应 VRF，并附加 RD 与 RT 形成 VPNv4 路由。',
-          'PE 之间通过 MP-BGP 交换这些路由，对端 PE 依据 RT 导入匹配的 VRF，再去掉 RD 还原为普通私网前缀。',
+          'PE 之间通过 MP-BGP 的 VPNv4 地址族交换这些路由，对端 PE 依据 RT 导入匹配的 VRF，再去掉 RD 还原为普通私网前缀。',
         ],
-        bullets: ['CE 到 PE 用普通路由协议', 'PE 到 PE 用 MP-BGP VPNv4', 'P 不参与客户路由'],
+        bullets: ['CE 到 PE 用普通路由协议', 'PE 到 PE 用 MP-BGP 的 VPNv4 地址族', 'P 不参与客户路由'],
       },
       {
         heading: '隔离来自哪里',
@@ -122,9 +122,9 @@ export const advancedCourses: Course[] = [
     ],
     proTheory: [
       {
-        heading: 'MP-BGP VPNv4 与路由目标',
+        heading: '本课 VPNv4 地址族与路由目标',
         paragraphs: [
-          'VPNv4 前缀由 RD 与 IPv4 前缀拼接而成，长度可变。扩展团体中的 Route Target 决定导入导出关系，一个 VRF 可以导入多个 RT，也可以导出多个 RT。',
+          'MP-BGP 本身可承载 IPv4、IPv6、EVPN 等多种地址族，本课聚焦 L3VPN 的 VPNv4，并不表示 MP-BGP 只用于 VPNv4。VPNv4 前缀由 RD 与 IPv4 前缀拼接而成，长度可变。扩展团体中的 Route Target 决定导入导出关系，一个 VRF 可以导入多个 RT，也可以导出多个 RT。',
           'RT 匹配是策略问题，不是连通性问题。两端 RT 不匹配时，VPNv4 路由可以存在，但不会进入目标 VRF，表现为控制面有路由、转发面没有。',
         ],
         bullets: ['RD 8 字节', 'RT 为扩展团体属性', '导入导出方向要分别核对'],
@@ -147,7 +147,7 @@ export const advancedCourses: Course[] = [
     ],
     lab: {
       platform: 'eNSP',
-      devices: ['AR 系列路由器 5 台，分别扮演 CE-A、PE-1、P-1、P-2、PE-2、CE-B、CE-C', '支持 MPLS 的 AR 型号或 CE 交换机作为 PE', '实验主机一台用于记录配置与结果'],
+      devices: ['AR 系列路由器 7 台，分别扮演 CE-A、PE-1、P-1、P-2、PE-2、CE-B、CE-C', 'PE 与 P 使用支持 MPLS、LDP 与 BGP VPNv4 的型号，具体能力以厂商文档为准', '实验主机一台用于记录配置与结果'],
       versions: '以合法取得且受支持的镜像版本为准',
       requirements: [
         '使用支持 MPLS、LDP 与 BGP VPNv4 的 AR 或 CE 镜像，具体型号能力以厂商文档为准。',
@@ -282,6 +282,7 @@ display mpls lsp`,
       'VRF 提供转发表隔离，是相同私网前缀能共存的基础。',
       'RD 让相同前缀在 VPNv4 控制面获得唯一标识，RT 决定路由被哪个 VRF 接收。',
       '外层标签由 LDP 或类似机制分发，内层标签标识 VRF，P 设备只处理外层。',
+      'MP-BGP 可承载 IPv4、IPv6、EVPN 等多种地址族，本课只启用并讨论 L3VPN 的 VPNv4。',
       '会话 Established 不等于转发可用，排障要同时看路由、标签与回程。',
     ],
     misconceptions: [
@@ -492,7 +493,7 @@ display mpls lsp`,
         {
           title: 'fw-a 的 VRRP 与接口配置',
           language: 'text',
-          code: `interface Vlanif10
+          code: `interface GigabitEthernet0/0/0
  ip address 192.0.2.1 255.255.255.0
  vrrp vrid 10 virtual-ip 192.0.2.254
  vrrp vrid 10 priority 120

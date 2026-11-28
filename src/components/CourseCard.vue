@@ -1,13 +1,24 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
-import { courseById, levelMeta, topologyById } from '@/content'
-import type { Course } from '@/domain/types'
+import { courseById, levelMeta } from '@/content'
+import type { Course, LocalProgress } from '@/domain/types'
 
-const props = defineProps<{ course: Course }>()
+type ProgressState = 'completed' | 'reading' | 'attempted' | 'new'
+
+const props = withDefaults(
+  defineProps<{
+    course: Course
+    progress?: LocalProgress
+    showPathHint?: boolean
+  }>(),
+  {
+    progress: undefined,
+    showPathHint: true,
+  },
+)
 
 const meta = computed(() => levelMeta[props.course.level])
-const topology = computed(() => topologyById.get(props.course.topologyId))
 const prerequisiteTitles = computed(() =>
   props.course.prerequisites.map((id) => courseById.get(id)?.title ?? id),
 )
@@ -20,6 +31,41 @@ const labStatus = computed(() => {
   }
   return { label: '文档指导', tone: 'warn' }
 })
+
+const storedStepIndex = computed(() => {
+  const stepId = props.progress?.lastStepId
+  if (!stepId) return -1
+  return props.course.steps.findIndex((step) => step.id === stepId)
+})
+
+const readStepCount = computed(() => (storedStepIndex.value >= 0 ? storedStepIndex.value + 1 : 0))
+
+const progressState = computed<ProgressState>(() => {
+  if (!props.progress) return 'new'
+  if (props.progress.read) return 'completed'
+  if (readStepCount.value > 0) return 'reading'
+  if (props.progress.challengeAttempted) return 'attempted'
+  return 'new'
+})
+
+const progressLabel = computed(() => {
+  if (progressState.value === 'completed') return '已完成'
+  if (progressState.value === 'reading') return `已读 ${readStepCount.value}/${props.course.steps.length}`
+  if (progressState.value === 'attempted') return '已尝试挑战'
+  return '未开始'
+})
+
+const progressPercent = computed(() => {
+  if (progressState.value === 'completed') return 100
+  if (progressState.value === 'reading') {
+    return Math.round((readStepCount.value / props.course.steps.length) * 100)
+  }
+  return 0
+})
+
+const showPercent = computed(
+  () => progressState.value === 'completed' || progressState.value === 'reading',
+)
 </script>
 
 <template>
@@ -27,6 +73,7 @@ const labStatus = computed(() => {
     class="course-card"
     :to="{ name: 'course', params: { courseId: course.id } }"
     :style="{ '--level-accent': meta.accent }"
+    :data-progress-state="progressState"
   >
     <div class="course-card-top">
       <span class="course-level">{{ course.level }} · {{ meta.short }}</span>
@@ -34,14 +81,21 @@ const labStatus = computed(() => {
     </div>
     <h3>{{ course.title }}</h3>
     <p class="course-question">{{ course.question }}</p>
+
+    <div class="course-progress" :aria-label="`本机进度：${progressLabel}`">
+      <div class="course-progress-head">
+        <span class="course-progress-label">{{ progressLabel }}</span>
+        <span v-if="showPercent" class="course-progress-percent">{{ progressPercent }}%</span>
+      </div>
+      <span class="course-progress-bar" aria-hidden="true">
+        <i :style="{ width: `${progressPercent}%` }"></i>
+      </span>
+    </div>
+
     <div class="course-card-facts">
-      <span class="course-fact">
+      <span v-if="showPathHint" class="course-fact">
         <b>先修</b>
         {{ prerequisiteTitles.length > 0 ? prerequisiteTitles.join('、') : '无' }}
-      </span>
-      <span class="course-fact">
-        <b>拓扑</b>
-        {{ topology?.title ?? course.topologyId }}
       </span>
     </div>
     <div class="course-card-foot">
@@ -50,3 +104,96 @@ const labStatus = computed(() => {
     </div>
   </RouterLink>
 </template>
+
+<style scoped>
+.course-card {
+  min-height: 0;
+  padding: 17px 18px;
+  gap: 8px;
+}
+
+.course-card h3 {
+  font-size: 16px;
+}
+
+.course-question {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.course-progress {
+  display: grid;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.course-progress-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.course-progress-label {
+  color: var(--muted-strong);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.course-progress-percent {
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 10px;
+}
+
+.course-progress-bar {
+  display: block;
+  height: 4px;
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--muted) 20%, transparent);
+}
+
+.course-progress-bar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--muted);
+  transition: width 0.3s var(--ease);
+}
+
+.course-card[data-progress-state='completed'] .course-progress-label {
+  color: var(--ok);
+}
+
+.course-card[data-progress-state='completed'] .course-progress-bar i {
+  background: var(--ok);
+}
+
+.course-card[data-progress-state='reading'] .course-progress-label {
+  color: var(--accent);
+}
+
+.course-card[data-progress-state='reading'] .course-progress-bar i {
+  background: linear-gradient(90deg, var(--accent-deep), var(--accent));
+}
+
+.course-card[data-progress-state='attempted'] .course-progress-label {
+  color: var(--warn);
+}
+
+.course-card[data-progress-state='attempted'] .course-progress-bar i {
+  background: var(--warn);
+}
+
+.course-card-facts {
+  margin-top: auto;
+  padding-top: 8px;
+}
+
+.course-card-foot {
+  padding-top: 2px;
+}
+</style>

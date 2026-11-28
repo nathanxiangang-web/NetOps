@@ -10,36 +10,12 @@ import { getProgress } from '@/storage/localStore'
 const levels: CourseLevel[] = ['L1', 'L2', 'L3', 'L4', 'L5']
 const publishedCourses = computed(() => courses.filter((course) => course.publicationStatus === 'published'))
 
-const stats = [
-  {
-    value: contentStats.analyzedSourceCount,
-    label: '条本地解析已清点',
-    note: '只统计来源文件，不等于全部转换',
-  },
-  {
-    value: contentStats.courseCount,
-    label: '门已发布课程',
-    note: `${contentStats.stepCount} 个学习步骤`,
-  },
-  {
-    value: contentStats.topologyCount,
-    label: '套合成拓扑',
-    note: '静态教学，无协议模拟',
-  },
-  {
-    value: contentStats.guideOnlyLabCount,
-    label: '个实验指导',
-    note: '仅外部隔离环境文档',
-  },
-  {
-    value: contentStats.verifiedLabCount,
-    label: '个实机验证',
-    note: '按实际记录，未验证不虚报',
-  },
-]
-
 function levelCourses(level: CourseLevel): Course[] {
   return publishedCourses.value.filter((course) => course.level === level)
+}
+
+function levelFirst(level: CourseLevel): Course | undefined {
+  return levelCourses(level)[0]
 }
 
 function pathCourses(courseIds: string[]): Course[] {
@@ -53,12 +29,6 @@ function pathLevels(courseIds: string[]): CourseLevel[] {
   return levels.filter((level) => present.has(level))
 }
 
-const expandedPathId = ref<string | null>(learningPaths[0]?.id ?? null)
-
-function togglePath(pathId: string) {
-  expandedPathId.value = expandedPathId.value === pathId ? null : pathId
-}
-
 const progress = ref<LocalProgress[]>([])
 const progressUnavailable = ref(false)
 
@@ -70,11 +40,13 @@ onMounted(() => {
   }
 })
 
-const latestProgress = computed(() => {
-  return [...progress.value]
+const progressById = computed(() => new Map(progress.value.map((entry) => [entry.courseId, entry])))
+
+const latestProgress = computed(() =>
+  [...progress.value]
     .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt))
-    .find((entry) => courseById.has(entry.courseId))
-})
+    .find((entry) => courseById.has(entry.courseId)),
+)
 
 const latestCourse = computed(() => {
   const entry = latestProgress.value
@@ -90,14 +62,20 @@ const latestStepIndex = computed(() => {
 })
 
 const latestStep = computed(() => latestCourse.value?.steps[latestStepIndex.value])
-const latestPercent = computed(() => {
-  const course = latestCourse.value
+
+function progressPercentFor(course: Course | undefined, entry: LocalProgress | undefined): number {
   if (!course) return 0
-  if (latestProgress.value?.read) return 100
-  return Math.round(((latestStepIndex.value + 1) / course.steps.length) * 100)
-})
+  if (entry?.read) return 100
+  if (!entry?.lastStepId) return 0
+  const index = course.steps.findIndex((step) => step.id === entry.lastStepId)
+  if (index < 0) return 0
+  return Math.round(((index + 1) / course.steps.length) * 100)
+}
+
+const latestPercent = computed(() => progressPercentFor(latestCourse.value, latestProgress.value))
 
 const recommendedCourse = computed(() => courseById.get('l1-ping-path'))
+const resumeCourseId = computed(() => latestCourse.value?.id ?? recommendedCourse.value?.id ?? 'l1-ping-path')
 
 const searchQuery = ref('')
 const searchResults = computed(() => {
@@ -112,380 +90,1059 @@ const searchResults = computed(() => {
     )
   })
 })
+
+const coveredTopics = computed(
+  () => publicTopicCoverage.filter((topic) => topic.courseIds.length > 0).length,
+)
 </script>
 
 <template>
   <div>
-    <section class="home-hero">
+    <section class="home-hero hero-shell">
       <div class="container home-hero-inner">
-        <div class="home-hero-copy">
+        <div class="home-hero-copy hero-copy">
           <div class="eyebrow">NETOPS · 拓扑学习工作台</div>
-          <h1 class="home-hero-title">
+          <h1 class="home-hero-title hero-title">
             以拓扑学网络，<br />
-            <span>以实验验原理，</span><br />
-            以画布沉淀知识
+            <span>从一次 Ping 读懂路径。</span>
           </h1>
-          <p class="home-hero-lede">
-            从一次 Ping、一张陌生拓扑开始，把设备职责、转发路径与排障证据串起来。
-            每门课都用合成拓扑与外部实验指导组织内容，进度与画布只留在本机浏览器。
+          <p class="home-hero-lede hero-lede">
+            13 门课程从 L1 排到 L5：先明确从哪里开始、上次停在哪，再沿一张合成拓扑看设备职责、转发路径与排障证据。
           </p>
-          <div class="home-hero-actions">
-            <RouterLink class="btn" to="/learn/l1-ping-path">从第一课开始</RouterLink>
-            <RouterLink class="btn secondary" to="/canvas">打开自由画布</RouterLink>
+          <div class="home-hero-actions hero-actions">
+            <RouterLink class="btn" :to="{ name: 'course', params: { courseId: resumeCourseId } }">
+              {{ latestCourse ? '继续学习' : '开始学习' }}
+            </RouterLink>
+            <RouterLink class="btn secondary" to="/courses">浏览全部课程</RouterLink>
           </div>
-          <ul class="hero-meta">
-            <li class="hero-meta-item">合成拓扑</li>
-            <li class="hero-meta-item">静态教学</li>
+          <ul class="hero-meta hero-meta-compact">
             <li class="hero-meta-item">无协议模拟</li>
+            <li class="hero-meta-item">本机保存</li>
+            <li class="hero-meta-item">不连接真实设备</li>
           </ul>
         </div>
 
-        <div class="home-hero-visual">
-          <svg class="hero-map" viewBox="0 0 560 400" role="img" aria-label="合成网络拓扑示意图">
-            <defs>
-              <linearGradient id="hero-zone" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0" stop-color="#38d4ff" stop-opacity="0.1" />
-                <stop offset="1" stop-color="#38d4ff" stop-opacity="0.01" />
-              </linearGradient>
-            </defs>
-            <g class="map-grid">
-              <path d="M0 80 H560 M0 160 H560 M0 240 H560 M0 320 H560" />
-              <path d="M80 0 V400 M160 0 V400 M240 0 V400 M320 0 V400 M400 0 V400 M480 0 V400" />
-            </g>
-
-            <rect class="map-zone" x="34" y="196" width="190" height="164" rx="14" fill="url(#hero-zone)" />
-            <rect class="map-zone" x="236" y="110" width="176" height="250" rx="14" fill="url(#hero-zone)" />
-            <rect class="map-zone" x="366" y="66" width="166" height="128" rx="14" fill="url(#hero-zone)" />
-
-            <text class="map-zone-label" x="50" y="218">办公接入域</text>
-            <text class="map-zone-label" x="252" y="132">转发与边界</text>
-            <text class="map-zone-label" x="382" y="88">外部与服务</text>
-
-            <path class="map-line" d="M106 278 C140 278 146 262 176 262" />
-            <path class="map-line flow" d="M208 262 C238 262 248 214 282 208" />
-            <path class="map-line flow" d="M316 200 C350 190 372 138 412 124" />
-            <path class="map-line" d="M316 214 C348 232 362 276 392 292" />
-            <path class="map-line secondary" d="M196 124 C228 124 244 160 276 184" />
-
-            <g>
-              <rect class="map-node" x="66" y="258" width="40" height="40" rx="10" />
-              <circle class="map-node-core" cx="86" cy="278" r="4" />
-              <text class="map-node-label" x="60" y="316">办公终端</text>
-            </g>
-            <g>
-              <rect class="map-node" x="176" y="242" width="40" height="40" rx="10" />
-              <circle class="map-node-core" cx="196" cy="262" r="4" />
-              <text class="map-node-label" x="174" y="300">接入交换</text>
-            </g>
-            <g>
-              <rect class="map-node" x="278" y="180" width="46" height="46" rx="12" />
-              <circle class="map-node-core" cx="301" cy="203" r="5" />
-              <text class="map-node-label" x="278" y="246">边界路由</text>
-            </g>
-            <g>
-              <rect class="map-node" x="410" y="102" width="42" height="42" rx="11" />
-              <circle class="map-node-core" cx="431" cy="123" r="4" />
-              <text class="map-node-label" x="414" y="162">互联网</text>
-            </g>
-            <g>
-              <rect class="map-node" x="392" y="272" width="42" height="42" rx="11" />
-              <circle class="map-node-core" cx="413" cy="293" r="4" />
-              <text class="map-node-label" x="390" y="332">应用服务</text>
-            </g>
-            <g>
-              <rect class="map-node" x="174" y="102" width="42" height="42" rx="11" />
-              <circle class="map-node-core" cx="195" cy="123" r="4" />
-              <text class="map-node-label" x="172" y="162">身份服务</text>
-            </g>
-
-            <circle cx="106" cy="278" r="3" fill="#6ee7ff" />
-            <circle cx="208" cy="262" r="3" fill="#6ee7ff" />
-            <circle cx="282" cy="208" r="3" fill="#6ee7ff" />
-            <circle cx="316" cy="200" r="3" fill="#6ee7ff" />
-            <circle cx="392" cy="292" r="3" fill="#a78bfa" />
-          </svg>
-
-          <div class="hero-float hero-float-a">
-            <span class="hero-float-label">课程地图</span>
-            <span class="hero-float-value">{{ contentStats.courseCount }} 门课程 · {{ learningPaths.length }} 条路径</span>
-            <div class="hero-float-meter" aria-hidden="true">
-              <span></span><span></span><span></span>
+        <aside class="resume-panel" :class="{ 'is-empty': !latestCourse }">
+          <template v-if="latestCourse && latestProgress && latestStep">
+            <div class="resume-label">
+              <span class="resume-dot"></span>
+              继续学习
             </div>
-          </div>
+            <h2 class="resume-title">{{ latestCourse.title }}</h2>
+            <p class="resume-step">
+              上次停在第 {{ latestStepIndex + 1 }} 步「{{ latestStep.title }}」
+            </p>
+            <div class="resume-meter-row">
+              <ProgressRing
+                :value="latestPercent"
+                :size="84"
+                :caption="latestProgress.read ? '已读完' : '本机进度'"
+              />
+              <div class="resume-meter-copy">
+                <strong>{{ latestCourse.level }} · {{ levelMeta[latestCourse.level].short }}</strong>
+                <span>{{ latestProgress.read ? '本机已完成阅读' : `已完成 ${latestPercent}%` }}</span>
+                <span class="resume-hint">进度仅来自本机记录，不代表认证。</span>
+              </div>
+            </div>
+            <div class="resume-actions">
+              <RouterLink
+                class="btn"
+                :to="{ name: 'course', params: { courseId: latestCourse.id } }"
+              >
+                继续这一步
+              </RouterLink>
+              <RouterLink class="btn ghost small" to="/notes">查看记录</RouterLink>
+            </div>
+          </template>
 
-          <div class="hero-float hero-float-b">
-            <span class="hero-float-label">当前路径 · L1</span>
-            <span class="hero-float-value">一次 Ping 的完整旅程</span>
-            <span class="hero-float-label">{{ courseById.get('l1-ping-path')?.steps.length ?? 0 }} 个讲解步骤 · 只读拓扑</span>
-          </div>
-
-          <span class="hero-visual-note">合成拓扑 / 静态教学 / 无协议模拟，不连接真实设备</span>
-        </div>
+          <template v-else>
+            <div class="resume-label">
+              <span class="resume-dot"></span>
+              {{ progressUnavailable ? '本机存储不可用' : '尚未开始' }}
+            </div>
+            <h2 class="resume-title">
+              从「{{ recommendedCourse?.title ?? 'L1 入门' }}」开始
+            </h2>
+            <p class="resume-step">
+              当前浏览器还没有学习记录。先把一次 Ping 拆成网关、ARP 与转发路径，再决定下一级。
+            </p>
+            <div class="resume-start-meta">
+              <span>{{ recommendedCourse?.level ?? 'L1' }}</span>
+              <span>{{ recommendedCourse?.steps.length ?? 0 }} 步</span>
+              <span>{{ recommendedCourse?.minutes ?? 0 }} 分钟</span>
+              <span>开放进入</span>
+            </div>
+            <div class="resume-actions">
+              <RouterLink
+                class="btn"
+                :to="{ name: 'course', params: { courseId: 'l1-ping-path' } }"
+              >
+                从第一课开始
+              </RouterLink>
+              <RouterLink class="btn ghost small" to="/courses">浏览全部课程</RouterLink>
+            </div>
+            <p v-if="progressUnavailable" class="fineprint">
+              当前浏览器本地存储不可用，阅读记录无法保存。
+            </p>
+            <p v-else class="fineprint">进度只写入本机 localStorage，不会上传到服务器。</p>
+          </template>
+        </aside>
       </div>
     </section>
 
     <div class="container">
-      <div class="home-stats">
-        <div v-for="item in stats" :key="item.label" class="stat-cell">
-          <span class="stat-value">{{ item.value }}</span>
-          <span class="stat-label">{{ item.label }}</span>
-          <span class="stat-note">{{ item.note }}</span>
-        </div>
-      </div>
+      <p class="thin-meta">
+        <span>{{ contentStats.courseCount }} 门课程</span>
+        <span class="thin-sep" aria-hidden="true">/</span>
+        <span>{{ contentStats.stepCount }} 步</span>
+        <span class="thin-sep" aria-hidden="true">/</span>
+        <span>{{ levels.length }} 级</span>
+        <span class="thin-sep" aria-hidden="true">/</span>
+        <span>
+          {{ contentStats.verifiedLabCount }} 实机验证 + {{ contentStats.guideOnlyLabCount }} 指导
+        </span>
+      </p>
     </div>
 
-    <div class="container home-split">
-      <section>
-        <div class="section-head">
-          <div>
-            <div class="eyebrow">CONTINUE</div>
-            <h2 class="section-title">从这里继续</h2>
-            <p class="section-lede">读取当前浏览器保存的阅读记录；没有记录时给出真实推荐，不生成假进度。</p>
-          </div>
-        </div>
-
-        <article v-if="latestCourse && latestStep" class="continue-card">
-          <ProgressRing :value="latestPercent" :caption="latestProgress?.read ? '本机已读完' : '本机阅读记录'" />
-          <div class="continue-copy">
-            <h3>
-              <RouterLink :to="{ name: 'course', params: { courseId: latestCourse.id } }">
-                {{ latestCourse.title }}
-              </RouterLink>
-            </h3>
-            <p>
-              上次停在第 {{ latestStepIndex + 1 }} 步「{{ latestStep.title }}」 ·
-              {{ latestProgress?.read ? '已标记读完' : '未标记读完' }}
-            </p>
-            <div class="continue-foot">
-              <RouterLink class="btn" :to="{ name: 'course', params: { courseId: latestCourse.id } }">
-                继续这一步
-              </RouterLink>
-              <RouterLink class="btn ghost small" to="/notes">查看我的记录</RouterLink>
-            </div>
-            <p class="fineprint">本机阅读记录，仅保存在当前浏览器，不代表认证或能力证明。</p>
-          </div>
-        </article>
-
-        <article v-else class="continue-card empty">
-          <div class="continue-copy">
-            <div class="eyebrow">尚无本机记录</div>
-            <h3>推荐从第一课开始</h3>
-            <p>
-              当前浏览器还没有学习记录。
-              <template v-if="recommendedCourse">
-                先看「{{ recommendedCourse.title }}」，把一次 Ping 拆成可取证的步骤。
-              </template>
-            </p>
-            <div class="continue-foot">
-              <RouterLink
-                v-if="recommendedCourse"
-                class="btn"
-                :to="{ name: 'course', params: { courseId: recommendedCourse.id } }"
-              >
-                打开 L1 第一课
-              </RouterLink>
-              <RouterLink class="btn ghost" to="/courses">浏览全部课程</RouterLink>
-            </div>
-            <p v-if="progressUnavailable" class="fineprint">当前浏览器本地存储不可用，阅读记录无法保存。</p>
-            <p v-else class="fineprint">进度只写入本机 localStorage，不会上传到服务器。</p>
-          </div>
-        </article>
-      </section>
-
-      <section class="search-panel">
-        <h3>知识点搜索</h3>
-        <label class="field">
-          <span>标题 / 问题 / 主题 ID</span>
-          <input
-            v-model="searchQuery"
-            class="input"
-            type="search"
-            placeholder="例如 ping、VLAN、MPLS、身份"
-            autocomplete="off"
-          />
-        </label>
-        <template v-if="searchQuery.trim()">
-          <p class="search-count">匹配 {{ searchResults.length }} 门课程</p>
-          <ul v-if="searchResults.length > 0" class="search-results">
-            <li v-for="course in searchResults" :key="course.id">
-              <RouterLink
-                class="search-result"
-                :to="{ name: 'course', params: { courseId: course.id } }"
-              >
-                <small>{{ course.level }}</small>
-                <span>{{ course.title }}</span>
-                <small>{{ course.minutes }} 分钟</small>
-              </RouterLink>
-            </li>
-          </ul>
-          <p v-else class="empty-inline">没有匹配的课程，换一个更短的关键词试试。</p>
-        </template>
-        <p v-else class="search-hint">
-          实时筛选课程标题、问题式标题与 topicIds。结果直接进入课程，不新建页面。
-        </p>
-      </section>
-    </div>
-
-    <section class="container home-section">
-      <div class="section-head">
+    <section class="container home-section track-section">
+      <div class="section-head compact-head">
         <div>
-          <div class="eyebrow">LEARNING PATHS</div>
-          <h2 class="section-title">按先修顺序组织学习路径</h2>
-          <p class="section-lede">
-            五条路径都以问题驱动，顺序即建议的课程先后；也可以直接从任意一门已发布课程进入。
-          </p>
+          <div class="eyebrow">OPEN LADDER</div>
+          <h2 class="section-title compact-title">学习主线</h2>
+          <p class="section-lede">从 L1 到 L5 的开放阶梯，不设解锁门槛，任选一级进入。</p>
         </div>
-        <span class="section-count"><strong>{{ learningPaths.length }}</strong> 条路径</span>
+        <RouterLink class="btn ghost small" to="/courses">全部 {{ publishedCourses.length }} 门</RouterLink>
       </div>
 
-      <div class="path-grid">
-        <article
-          v-for="path in learningPaths"
-          :key="path.id"
-          class="path-card"
-          :class="{ expanded: expandedPathId === path.id }"
+      <ol class="stage-track">
+        <li
+          v-for="(level, index) in levels"
+          :key="level"
+          class="stage-item"
+          :style="{ '--level-accent': levelMeta[level].accent }"
         >
-          <div class="path-top">
-            <div>
-              <h3>{{ path.title }}</h3>
-              <div class="path-levels">
-                <span v-for="level in pathLevels(path.courseIds)" :key="level" class="path-level">
-                  {{ level }}
-                </span>
-              </div>
-              <div class="path-meta">
-                <span class="badge accent">{{ path.courseIds.length }} 门课程</span>
-                <span class="badge">先修顺序</span>
-              </div>
+          <RouterLink
+            class="stage-link"
+            :to="{ name: 'courses', query: { level } }"
+            :aria-label="`${level} ${levelMeta[level].short}，${levelCourses(level).length} 门课程`"
+          >
+            <div class="stage-top">
+              <span class="stage-level">{{ level }}</span>
+              <span class="stage-index">0{{ index + 1 }}</span>
             </div>
-          </div>
-          <p>{{ path.description }}</p>
-
-          <ol v-if="expandedPathId === path.id" class="path-course-list">
-            <li v-for="(course, index) in pathCourses(path.courseIds)" :key="course.id">
-              <span class="path-order">{{ index + 1 }}</span>
-              <RouterLink :to="{ name: 'course', params: { courseId: course.id } }">
-                {{ course.title }}
-              </RouterLink>
-              <span class="badge">{{ course.level }}</span>
-            </li>
-          </ol>
-
-          <div class="path-actions">
-            <RouterLink
-              v-if="path.courseIds[0]"
-              class="btn small"
-              :to="{ name: 'course', params: { courseId: path.courseIds[0] } }"
-            >
-              进入第一课
-            </RouterLink>
-            <button
-              type="button"
-              :aria-expanded="expandedPathId === path.id"
-              @click="togglePath(path.id)"
-            >
-              {{ expandedPathId === path.id ? '收起课程顺序' : '展开课程顺序' }}
-            </button>
-          </div>
-        </article>
-      </div>
+            <strong class="stage-theme">{{ levelMeta[level].short }}</strong>
+            <span class="stage-count">{{ levelCourses(level).length }} 门课程 · 开放进入</span>
+            <p v-if="levelFirst(level)" class="stage-first">{{ levelFirst(level)?.question }}</p>
+            <p v-else class="stage-first stage-empty">这一级暂无已发布课程</p>
+            <small v-if="levelFirst(level)" class="stage-course">{{ levelFirst(level)?.title }}</small>
+          </RouterLink>
+        </li>
+      </ol>
     </section>
 
-    <section class="container home-section">
-      <div class="section-head">
-        <div>
-          <div class="eyebrow">CURRICULUM</div>
-          <h2 class="section-title">从 L1 到 L5 的课程地图</h2>
-          <p class="section-lede">
-            每级课程数量来自当前已发布内容；卡片上的分钟、步骤、先修与实验状态均为真实字段。
-          </p>
+    <section class="container home-section map-section">
+      <div class="map-head">
+        <div class="map-head-copy">
+          <div class="eyebrow">COURSE MAP</div>
+          <h2 class="section-title compact-title">课程地图</h2>
+          <p class="section-lede">13 门课程按 L1–L5 排列；卡片进度读取本机记录，未开始就如实显示。</p>
         </div>
-        <span class="section-count"><strong>{{ publishedCourses.length }}</strong> 门已发布</span>
+        <div class="map-tools">
+          <label class="map-search">
+            <span class="sr-only">搜索课程</span>
+            <input
+              v-model="searchQuery"
+              class="input"
+              type="search"
+              placeholder="搜索标题 / 问题 / topicId"
+              autocomplete="off"
+            />
+          </label>
+          <span class="map-count"><strong>{{ publishedCourses.length }}</strong> 门</span>
+        </div>
       </div>
 
-      <div class="level-list">
+      <div v-if="searchQuery.trim()" class="map-results">
+        <p class="map-results-count">匹配 {{ searchResults.length }} 门课程，结果直接进入课程页。</p>
+        <ul v-if="searchResults.length > 0" class="map-results-list">
+          <li v-for="course in searchResults" :key="course.id">
+            <RouterLink :to="{ name: 'course', params: { courseId: course.id } }">
+              <span class="result-level">{{ course.level }}</span>
+              <span class="result-title">{{ course.title }}</span>
+              <span class="result-question">{{ course.question }}</span>
+              <span class="result-arrow">→</span>
+            </RouterLink>
+          </li>
+        </ul>
+        <p v-else class="map-results-empty">没有匹配的课程，换一个更短的关键词试试。</p>
+      </div>
+
+      <div class="level-list compact-levels">
         <section
           v-for="level in levels"
           :key="level"
-          class="level-block"
+          class="level-block compact-level"
           :style="{ '--level-accent': levelMeta[level].accent }"
         >
-          <div class="level-head">
+          <div class="level-head compact-level-head">
             <span class="level-badge"><i class="level-dot"></i>{{ level }}</span>
             <h3>{{ levelMeta[level].short }}</h3>
-            <p>{{ levelMeta[level].description }}</p>
             <span class="level-count">{{ levelCourses(level).length }} 门课程</span>
+            <RouterLink class="level-filter-link" :to="{ name: 'courses', query: { level } }">
+              只看 {{ level }} →
+            </RouterLink>
           </div>
+          <p class="level-desc">{{ levelMeta[level].description }}</p>
           <div v-if="levelCourses(level).length > 0" class="level-grid">
-            <CourseCard v-for="course in levelCourses(level)" :key="course.id" :course="course" />
+            <CourseCard
+              v-for="course in levelCourses(level)"
+              :key="course.id"
+              :course="course"
+              :progress="progressById.get(course.id)"
+            />
           </div>
           <p v-else class="empty-inline">这一级暂无已发布课程。</p>
         </section>
       </div>
     </section>
 
-    <section class="container home-section">
-      <div class="section-head">
-        <div>
-          <div class="eyebrow">PUBLIC TOPICS</div>
-          <h2 class="section-title">公共主题覆盖</h2>
-          <p class="section-lede">有课程的主题直接进入第一门相关课程；暂无课程的主题如实标记为后续扩展。</p>
-        </div>
-        <span class="section-count">
-          <strong>{{ publicTopicCoverage.filter((topic) => topic.courseIds.length > 0).length }}</strong>
-          / {{ publicTopicCoverage.length }} 已覆盖
-        </span>
-      </div>
-
-      <div class="topic-grid">
-        <template v-for="topic in publicTopicCoverage" :key="topic.id">
-          <RouterLink
-            v-if="topic.courseIds.length > 0"
-            class="topic-chip"
-            :to="{ name: 'course', params: { courseId: topic.courseIds[0] } }"
-          >
-            {{ topic.label }}
-            <small>{{ topic.courseIds.length }} 门</small>
-          </RouterLink>
-          <span v-else class="topic-chip topic-chip-pending">
-            {{ topic.label }}
-            <small>后续扩展</small>
+    <section class="container home-section fold-section">
+      <details class="fold">
+        <summary>
+          <span class="fold-heading">
+            <strong>推荐路径</strong>
+            <small>{{ learningPaths.length }} 条 · 按先修顺序，可选而不锁关</small>
           </span>
-        </template>
-      </div>
+        </summary>
+        <div class="path-list">
+          <article v-for="path in learningPaths" :key="path.id" class="path-row">
+            <div class="path-row-head">
+              <h3>{{ path.title }}</h3>
+              <span class="path-row-meta">
+                {{ path.courseIds.length }} 门 · {{ pathLevels(path.courseIds).join(' / ') }}
+              </span>
+            </div>
+            <p>{{ path.description }}</p>
+            <ul class="path-links">
+              <li v-for="(course, index) in pathCourses(path.courseIds)" :key="course.id">
+                <RouterLink :to="{ name: 'course', params: { courseId: course.id } }">
+                  <span class="path-order">{{ index + 1 }}</span>
+                  <span class="path-course-title">{{ course.title }}</span>
+                  <span class="path-course-level">{{ course.level }}</span>
+                </RouterLink>
+              </li>
+            </ul>
+          </article>
+        </div>
+      </details>
+
+      <details class="fold fold-topics">
+        <summary>
+          <span class="fold-heading">
+            <strong>公共主题覆盖</strong>
+            <small>{{ coveredTopics }} / {{ publicTopicCoverage.length }} 已覆盖，缺口如实标记</small>
+          </span>
+        </summary>
+        <div class="topic-grid">
+          <template v-for="topic in publicTopicCoverage" :key="topic.id">
+            <RouterLink
+              v-if="topic.courseIds.length > 0"
+              class="topic-chip"
+              :to="{ name: 'course', params: { courseId: topic.courseIds[0] } }"
+            >
+              {{ topic.label }}
+              <small>{{ topic.courseIds.length }} 门</small>
+            </RouterLink>
+            <span v-else class="topic-chip topic-chip-pending">
+              {{ topic.label }}
+              <small>后续扩展</small>
+            </span>
+          </template>
+        </div>
+      </details>
     </section>
 
-    <section class="safety-band">
-      <div class="container safety-inner">
-        <div class="safety-item">
-          <span class="safety-index">01</span>
-          <div>
-            <strong>静态前端</strong>
-            <p>页面与拓扑图均为本地静态资源，不含网络模拟器或协议引擎。</p>
-          </div>
-        </div>
-        <div class="safety-item">
-          <span class="safety-index">02</span>
-          <div>
-            <strong>本地保存</strong>
-            <p>学习记录与个人画布只写入当前浏览器 localStorage。</p>
-          </div>
-        </div>
-        <div class="safety-item">
-          <span class="safety-index">03</span>
-          <div>
-            <strong>不连接真实设备</strong>
-            <p>不发起 SSH、CLI、SNMP 或任何真实网络设备连接。</p>
-          </div>
-        </div>
-        <div class="safety-item">
-          <span class="safety-index">04</span>
-          <div>
-            <strong>不发送报文</strong>
-            <p>不构造、不注入、不发送任何探测或业务报文。</p>
-          </div>
-        </div>
+    <footer class="end-strip">
+      <div class="container end-strip-inner">
+        <ul class="end-points">
+          <li>无协议模拟</li>
+          <li>本机保存</li>
+          <li>不连接真实设备</li>
+          <li>不发送报文</li>
+        </ul>
+        <p class="end-note">
+          合成拓扑与静态教学；学习记录、个人画布仅保存在本机 localStorage；不伪造实验验证与能力认证。
+        </p>
       </div>
-    </section>
+    </footer>
   </div>
 </template>
+
+<style scoped>
+.hero-shell {
+  padding: 44px 0 30px;
+}
+
+.home-hero-inner {
+  grid-template-columns: minmax(0, 1.05fr) minmax(360px, 0.95fr);
+  align-items: center;
+  gap: clamp(24px, 3.6vw, 56px);
+}
+
+.hero-copy {
+  padding: 0;
+}
+
+.hero-title {
+  margin-bottom: 16px;
+  font-size: clamp(30px, 3.6vw, 48px);
+  line-height: 1.12;
+}
+
+.hero-lede {
+  max-width: 560px;
+  margin-bottom: 18px;
+  font-size: clamp(13px, 1.1vw, 15px);
+  line-height: 1.75;
+}
+
+.hero-actions {
+  margin-bottom: 18px;
+}
+
+.hero-actions .btn {
+  min-height: 42px;
+  padding: 0 18px;
+}
+
+.hero-meta-compact {
+  gap: 6px;
+}
+
+.resume-panel {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 316px;
+  padding: 24px 26px;
+  border: 1px solid var(--accent-line);
+  border-radius: var(--radius-lg);
+  background:
+    radial-gradient(circle at 88% 10%, rgba(56, 212, 255, 0.16), transparent 46%),
+    linear-gradient(155deg, rgba(56, 212, 255, 0.05), transparent 56%),
+    var(--panel);
+  box-shadow: var(--shadow-soft);
+}
+
+.resume-panel.is-empty {
+  border-color: var(--border);
+  background:
+    radial-gradient(circle at 90% 8%, rgba(56, 212, 255, 0.09), transparent 46%),
+    var(--panel);
+}
+
+.resume-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 10px;
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.resume-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 10px rgba(56, 212, 255, 0.75);
+}
+
+.resume-title {
+  margin: 0 0 8px;
+  color: var(--text-strong);
+  font-size: 21px;
+  letter-spacing: -0.035em;
+  line-height: 1.35;
+}
+
+.resume-step {
+  margin: 0 0 14px;
+  color: var(--muted-strong);
+  font-size: 13px;
+  line-height: 1.65;
+}
+
+.resume-meter-row {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin-bottom: 16px;
+}
+
+.resume-meter-copy {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.resume-meter-copy strong {
+  color: var(--text);
+  font-size: 13px;
+}
+
+.resume-meter-copy span {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.resume-meter-copy .resume-hint {
+  font-family: var(--font-mono);
+  font-size: 10px;
+}
+
+.resume-start-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+
+.resume-start-meta span {
+  padding: 4px 9px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--panel-soft);
+  color: var(--muted-strong);
+  font-family: var(--font-mono);
+  font-size: 10px;
+}
+
+.resume-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.resume-panel .fineprint {
+  margin: 10px 0 0;
+}
+
+.thin-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 0;
+  margin: 0;
+  padding: 11px 0;
+  border-bottom: 1px solid var(--border);
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.02em;
+}
+
+.thin-meta span {
+  display: inline-flex;
+  align-items: center;
+}
+
+.thin-meta .thin-sep {
+  margin: 0 10px;
+  color: var(--border-strong);
+}
+
+.home-section {
+  padding-top: 38px;
+}
+
+.compact-head {
+  margin-bottom: 16px;
+}
+
+.compact-title {
+  margin-bottom: 4px;
+  font-size: clamp(24px, 2.2vw, 30px);
+}
+
+.compact-head .section-lede,
+.map-head .section-lede {
+  font-size: 13px;
+}
+
+.stage-track {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stage-track::before {
+  position: absolute;
+  top: 22px;
+  right: 16px;
+  left: 16px;
+  height: 1px;
+  background: linear-gradient(90deg, var(--accent-line), var(--border), var(--accent-line));
+  content: "";
+}
+
+.stage-item {
+  position: relative;
+  z-index: 1;
+}
+
+.stage-link {
+  display: grid;
+  gap: 5px;
+  height: 100%;
+  padding: 14px 15px 15px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: linear-gradient(160deg, color-mix(in srgb, var(--level-accent) 9%, transparent), transparent 50%), var(--panel);
+  color: var(--text);
+  transition: border-color 0.2s, transform 0.2s var(--ease);
+}
+
+.stage-link:hover {
+  border-color: color-mix(in srgb, var(--level-accent) 50%, transparent);
+  color: var(--text);
+  transform: translateY(-2px);
+}
+
+.stage-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.stage-level {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--level-accent);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.stage-level::before {
+  width: 8px;
+  height: 8px;
+  border: 2px solid var(--level-accent);
+  border-radius: 50%;
+  background: var(--bg);
+  content: "";
+}
+
+.stage-index {
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 10px;
+}
+
+.stage-theme {
+  color: var(--text-strong);
+  font-size: 15px;
+  letter-spacing: -0.02em;
+}
+
+.stage-count {
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 10px;
+}
+
+.stage-first {
+  display: -webkit-box;
+  overflow: hidden;
+  margin: 4px 0 0;
+  color: var(--muted-strong);
+  font-size: 11px;
+  line-height: 1.55;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.stage-empty {
+  color: var(--muted);
+}
+
+.stage-course {
+  overflow: hidden;
+  color: var(--level-accent);
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.map-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 14px 24px;
+  margin-bottom: 16px;
+}
+
+.map-head-copy {
+  max-width: 700px;
+}
+
+.map-tools {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.map-search {
+  display: block;
+  width: min(320px, 100%);
+}
+
+.map-count {
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.map-count strong {
+  color: var(--accent);
+  font-size: 15px;
+}
+
+.map-results {
+  margin-bottom: 16px;
+  padding: 12px 14px;
+  border: 1px solid var(--accent-line);
+  border-radius: var(--radius-sm);
+  background: var(--accent-wash);
+}
+
+.map-results-count {
+  margin: 0 0 8px;
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.map-results-list {
+  display: grid;
+  gap: 4px;
+  max-height: 240px;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+
+.map-results-list a {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1.1fr) minmax(0, 1.4fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 9px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-xs);
+  color: var(--text);
+}
+
+.map-results-list a:hover {
+  border-color: var(--accent-line);
+  background: var(--panel-soft);
+  color: var(--text-strong);
+}
+
+.result-level {
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 10px;
+}
+
+.result-title,
+.result-question {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.result-title {
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.result-question {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.result-arrow {
+  color: var(--accent);
+  font-size: 12px;
+}
+
+.map-results-empty {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.compact-levels {
+  gap: 16px;
+}
+
+.compact-level {
+  padding-top: 14px;
+}
+
+.compact-level-head {
+  margin-bottom: 4px;
+}
+
+.compact-level-head h3 {
+  font-size: 17px;
+}
+
+.level-desc {
+  display: -webkit-box;
+  max-width: 780px;
+  overflow: hidden;
+  margin: 0 0 10px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.6;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+}
+
+.level-filter-link {
+  margin-left: auto;
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.level-filter-link:hover {
+  color: var(--accent-soft);
+}
+
+.level-grid {
+  gap: 12px;
+}
+
+.fold-section {
+  display: grid;
+  gap: 10px;
+}
+
+.fold {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--panel);
+}
+
+.fold > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 18px;
+  color: var(--text);
+  cursor: pointer;
+  list-style: none;
+}
+
+.fold > summary::-webkit-details-marker {
+  display: none;
+}
+
+.fold > summary::after {
+  flex: 0 0 auto;
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  content: "展开";
+}
+
+.fold[open] > summary::after {
+  content: "收起";
+}
+
+.fold-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 12px;
+}
+
+.fold-heading strong {
+  color: var(--text-strong);
+  font-size: 14px;
+}
+
+.fold-heading small {
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 10px;
+}
+
+.path-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  padding: 0 12px 12px;
+}
+
+.path-row {
+  padding: 13px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--panel-soft);
+}
+
+.path-row-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 10px;
+}
+
+.path-row-head h3 {
+  margin: 0;
+  color: var(--text-strong);
+  font-size: 14px;
+}
+
+.path-row-meta {
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 10px;
+}
+
+.path-row > p {
+  margin: 6px 0 8px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.path-links {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.path-links a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+  color: var(--text);
+  font-size: 11px;
+}
+
+.path-links a:hover {
+  color: var(--accent);
+}
+
+.path-order {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 9px;
+}
+
+.path-course-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.path-course-level {
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 9px;
+}
+
+.fold-topics .topic-grid {
+  padding: 0 14px 14px;
+}
+
+.end-strip {
+  margin-top: 40px;
+  border-top: 1px solid var(--border);
+  background: var(--bg-deep);
+}
+
+.end-strip-inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 18px;
+  padding-top: 14px;
+  padding-bottom: 14px;
+}
+
+.end-points {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.end-points li {
+  color: var(--muted-strong);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.03em;
+}
+
+.end-points li + li::before {
+  margin: 0 8px;
+  color: var(--border-strong);
+  content: "/";
+}
+
+.end-note {
+  flex: 1;
+  min-width: 240px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.6;
+  text-align: right;
+}
+
+@media (max-width: 1100px) {
+  .home-hero-inner {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .resume-panel {
+    min-height: 0;
+    width: min(620px, 100%);
+  }
+}
+
+@media (max-width: 900px) {
+  .stage-track {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    padding-bottom: 6px;
+    scroll-snap-type: x mandatory;
+  }
+
+  .stage-track::before {
+    display: none;
+  }
+
+  .stage-item {
+    flex: 0 0 clamp(198px, 58vw, 250px);
+    scroll-snap-align: start;
+  }
+
+  .path-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 560px) {
+  .hero-shell {
+    padding: 26px 0 22px;
+  }
+
+  .hero-title {
+    font-size: 30px;
+  }
+
+  .hero-actions .btn {
+    flex: 1 1 100%;
+    justify-content: center;
+  }
+
+  .resume-panel {
+    padding: 20px;
+  }
+
+  .resume-meter-row {
+    align-items: flex-start;
+  }
+
+  .thin-meta {
+    font-size: 10px;
+  }
+
+  .thin-meta .thin-sep {
+    margin: 0 6px;
+  }
+
+  .map-head {
+    align-items: stretch;
+  }
+
+  .map-head-copy {
+    max-width: none;
+  }
+
+  .map-tools {
+    width: 100%;
+  }
+
+  .map-search {
+    flex: 1;
+    width: auto;
+  }
+
+  .map-results-list a {
+    grid-template-columns: 32px minmax(0, 1fr) auto;
+  }
+
+  .result-question {
+    display: none;
+  }
+
+  .compact-level-head {
+    align-items: center;
+  }
+
+  .level-desc {
+    display: none;
+  }
+
+  .end-strip-inner {
+    align-items: flex-start;
+  }
+
+  .end-note {
+    text-align: left;
+  }
+}
+</style>
