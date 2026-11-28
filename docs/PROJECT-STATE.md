@@ -3,33 +3,23 @@
 更新：2026-11-28  
 维护：架构师；工人不可自行修改本文件。
 
-## 当前状态：V0.1 CHANGES_REQUIRED（仅发布边界小修）
-- 全新仓库 ID `1475446073`，原旧项目已删除，不继承以前代码、版本或审计。产品定位与架构保持 [蓝图.md](../蓝图.md) 不变：以 27 图本地解析提炼通用知识、独立合成拓扑驱动阶梯教学、统一画布和蓝色设备图标、本地自由绘图/笔记，外部 eNSP/EVE-NG 实验，不做流量/协议模拟器，不开发账号或后端。
-- 集成 [PR #1](https://github.com/nathanxiangang-web/NetOps/pull/1)，分支 `feat/netops-v0.1-mvp`，集中审查时 head `6aa2718b11a83cea2e3ea807bc9c9c76d2cf6e68`；基准 main `623e5be5dc92423971653ec500894ba9d588483b`。审查时 PR Ready、可合并，但当前**尚未合并、尚未交付、未部署**。
-- [CI #2](https://github.com/nathanxiangang-web/NetOps/actions/runs/46142656317) 已核对实际任务及日志：quality/test/browser/safety/netops-gate 全部成功；52 单测、6 Chromium E2E、构建、公共边界（108 文件）与依赖审计（0 vulnerabilities）通过。仅对应以上 SHA；未核实分支保护。
-- 工人报告已清点 27 个输入解析条目；13 门公开课程、13 套合成拓扑、78 教学步骤、5 个能力层级、49 topic ID；1 个 OpenSSL 签名实验有真实执行记录、12 个实验仅指导，不能称 eNSP/EVE-NG 全实测。已抽查代码、数据、实验记录及课程截图，核心架构与方向可保留。架构师未独立获取原始 27 项或图标授权、未独立启动站点/外部平台实验，不宣称 27 图逐一转化及 HCIE 全覆盖。
-- [集中审查记录](https://github.com/nathanxiangang-web/NetOps/pull/1#pullrequestreview-6097948110)：唯一明确 P1 阻断为 19 个公开 PNG 的再分发授权未确认（交付文档明确无原始许可文本），违反冻结蓝图 §5.2、§9 及 AGENTS #5。此结论为缺乏授权证据，并非认定侵权。
-- 负责人提供素材不等于赋予公开再分发权。若真实许可可核实，记录证据；否则替换成独立原创的蓝色 SVG，保持稳定 iconId 和课件/用户 JSON 兼容，移除未知授权 PNG、更新引用与含旧图标的截图、ASSETS/DELIVERY。备用 SVG 须先确认独立原创或许可。PR 既有历史可能仍可访问，不自行强推或删库；历史处理若需要另行决定。不得把待确认许可当成 P2。
-- 顺手校订：入门课 AR→ARP、转发最长前缀匹配与控制平面同前缀路由选优的表述；MPLS 课 MP-BGP 的 VPNv4 说明限定本课地址族，不称协议只传 VPNv4。
-- 下一步：工人在原 PR #1 分支一次提交上述最小修正、自测现有 CI 并更新报告。禁止重做架构、扩课、模拟器/后端、降低门禁或自行合并。架构师只复核 P1、受影响回归和最新 head CI，满足条件后 squash merge，main CI 成功再记 DELIVERED，随后负责人体验再派发 V0.2。
-
-## 版本路线
+## 当前路线
+- V0.1 **DELIVERED**：全新仓库 ID `1475446073`；[PR #1](https://github.com/nathanxiangang-web/NetOps/pull/1) 已 squash merge 至 main，业务交付 commit `99966c67535055b8b221d7f4175e40836fca6806`，[合并后 main CI #3](https://github.com/nathanxiangang-web/NetOps/actions/runs/46149000425) 已确认成功；未声称已部署或独立运行生产站点。
+- [V0.1 PR CI #2](https://github.com/nathanxiangang-web/NetOps/actions/runs/46142656317) 5/5 任务成功、52 单测与 6 Chromium E2E 通过。工人报告清点 27 个输入条目，发布 13 门课、13 套独立合成拓扑、78 步、5 个能力层级、49 topic ID、1 个 OpenSSL 有实测记录/12 个仅指导。架构师抽查代码、课程截图与实际 CI 日志，未独立取得原始 27 张图或实机验证全部实验。
+- 2026-11-28 负责人明确：不要安全过度，普通设备图标许可文本缺失不作发布阻断；保留 19 个现有蓝色图标，不为其返工，来源按 ASSETS 真实记录、不虚构授权。如后来明确存在权利限制再针对处理。保留真实生产网络资料/密钥不入库等基本边界，不增加安全治理流程。 [更新审查意见](https://github.com/nathanxiangang-web/NetOps/pull/1#pullrequestreview-6097992755) 替代此前图标阻断结论。
+- V0.2 **DISPATCHED**：负责人要求优先产品 UI、交互、内容；按 [V0.2 学习体验提升计划](V0.2-PLAN.md) 从 main 建 `feat/netops-v0.2-learning-experience`，一次完成。聚焦课程首屏拓扑及讲解、开放的阶梯路径、个人画布体验、13 门课内容校订（重点 Ping/OSPF/MPLS）。不扩大课程数量、不重构、不开发模拟器/后端/账号。
+- V0.2 验收：真实学习+画布操作的闭环、专业准确性、可读性、真实截图与现有 CI 通过；不重复审计非阻断细节。后续从实际产品试学中确定 V0.3。
 
 | 版本 | 状态 | 交付目标 |
 |---|---|---|
-| V0.1 | CHANGES_REQUIRED | 初始集成 MVP；仅许可边界阻断与必要回归，等 PR #1 修复 |
-| V0.2 | PLANNED | 负责人实际体验反馈优先、修 Bug 与强化学习可读性；不提前派工 |
-| V0.3+ | PLANNED | 依据原解析中的可公开知识缺口扩课、提高外部实验实证深度；不改变网站定位 |
-
-## 非阻断 backlog（V0.2+ 按实际体验排序）
-- 课程首屏信息区较高、默认 53% 图面可读性与非当前步骤节点对比度可改善；不为这一轮改 UI 架构。
-- 本地保存失败、快速切换及离开画布时的恢复提示增强。
-- 按合法可用环境逐步验证外部实验与版本差异，补齐知识覆盖缺口、校准进阶讲解。
-- 用户实际试学前，不宣称使用者满意度；当前范围未包含部署、用户系统、协议执行。
+| V0.1 | DELIVERED | 集成可运行学习 MVP；PR #1 和 main CI #3 成功 |
+| V0.2 | DISPATCHED | [产品 UI、交互与教学内容体验优化](V0.2-PLAN.md) |
+| V0.3+ | PLANNED | 真实体验反馈、27 图知识缺口、外部实证与更多优质课程 |
 
 ## 历史
-- 2026-11-28：负责人决定废止旧模拟器路线、重新建仓，以解析稿和画布/图标驱动教学，外部实验验证。新蓝图与治理约定已提交，派发 V0.1。
-- 2026-11-28：工人提交 V0.1 集成 PR #1，完成一次架构师集中审查：核心交付具备，不重构；最新 CI 5/5 成功；仅授权证据缺失为明确发布阻断，集中审查结论已写入 PR，等待原分支小修。
+- 2026-11-28：废止旧模拟器路线、重建仓库并冻结 [基础蓝图](../蓝图.md)；工人一次集成交付 13 门课与画布。
+- 2026-11-28：完成 V0.1 集中审查，PR CI 全绿；初步列图标来源证据为阻断。
+- 2026-11-28：负责人调整优先级，撤销普通图标许可阻断、保留现有图标；PR #1 已合并，main CI #3 成功。治理与蓝图同步更新，派发 V0.2 学习体验提升。
 
 ## 状态顺序
-PLANNED → DISPATCHED → IN_DEVELOPMENT（有事实）→ READY → REVIEWING → ACCEPTED / CHANGES_REQUIRED → MERGED_PENDING_CI → DELIVERED。仅凭实际仓库记录更新；新需求或非阻断 Bug 进入后续版本。
+PLANNED → DISPATCHED → IN_DEVELOPMENT（有事实）→ READY → REVIEWING → ACCEPTED / CHANGES_REQUIRED → MERGED_PENDING_CI → DELIVERED。只对完整版本集中审查，P2 backlog 不拖慢交付。
