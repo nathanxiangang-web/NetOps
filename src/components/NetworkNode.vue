@@ -5,6 +5,7 @@
       'is-active': data.isActive,
       'is-selected': data.isSelected,
       'is-edit': data.mode === 'edit',
+      'is-course': data.mode === 'course',
     }"
     :data-testid="`flow-node-${id}`"
     :aria-label="ariaLabel"
@@ -86,6 +87,57 @@ const ariaLabel = computed(() => {
 
 .network-node.is-edit {
   cursor: grab;
+}
+
+.network-node.is-course {
+  width: 140px;
+  padding: 10px 8px 9px;
+  border-radius: 12px;
+}
+
+.network-node.is-course .node-icon {
+  width: 52px;
+  height: 52px;
+  margin-top: 4px;
+}
+
+.network-node.is-course .node-label {
+  margin-top: 6px;
+  font-size: 13px;
+  line-height: 1.3;
+}
+
+.network-node.is-course .node-role {
+  margin-top: 3px;
+  font-size: 11px;
+  line-height: 1.3;
+}
+
+.network-node.is-course .node-ip {
+  margin-top: 3px;
+  font-size: 11px;
+}
+
+.network-node.is-course .state-tag {
+  padding: 1px 5px;
+  font-size: 8px;
+}
+
+.network-node.is-course .active-tag {
+  top: 5px;
+  left: 5px;
+}
+
+.network-node.is-course .selected-tag {
+  bottom: 4px;
+}
+
+.network-node.is-course .note-mark {
+  top: 5px;
+  right: 5px;
+  width: 16px;
+  height: 16px;
+  font-size: 9px;
 }
 
 .network-node.is-active {

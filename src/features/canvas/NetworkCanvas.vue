@@ -40,11 +40,11 @@
     </div>
 
     <div v-if="showViewportControls" class="netops-flow-toolbar" role="toolbar" aria-label="画布视图控制">
-      <button class="flow-tool" type="button" aria-label="缩小画布" title="缩小" @click="zoomIn">
+      <button class="flow-tool" type="button" aria-label="缩小画布" title="缩小" @click="zoomOut">
         −
       </button>
       <output class="flow-zoom" aria-label="当前缩放比例">{{ zoomPercent }}%</output>
-      <button class="flow-tool" type="button" aria-label="放大画布" title="放大" @click="zoomOut">
+      <button class="flow-tool" type="button" aria-label="放大画布" title="放大" @click="zoomIn">
         +
       </button>
       <button class="flow-tool" type="button" aria-label="适配画布内容" title="适配" @click="fitView">
@@ -65,6 +65,20 @@
     </div>
   </div>
 </template>
+
+<script lang="ts">
+export interface EdgeAnchor {
+  x: number
+  y: number
+}
+
+export function shouldShowEdgeLabel(sourcePos: EdgeAnchor, targetPos: EdgeAnchor): boolean {
+  const dx = Math.abs(sourcePos.x - targetPos.x)
+  const dy = Math.abs(sourcePos.y - targetPos.y)
+  const isNearHorizontal = dx >= 1.6 * dy
+  return !(isNearHorizontal && dx < 240)
+}
+</script>
 
 <script setup lang="ts">
 import { computed, markRaw, nextTick, ref, watch } from 'vue'
@@ -131,6 +145,7 @@ const emit = defineEmits<{
   (event: 'node-move', payload: { id: string; position: { x: number; y: number } }): void
   (event: 'connect', payload: { source: string; target: string }): void
   (event: 'node-drop', payload: { iconId: string; x: number; y: number }): void
+  (event: 'ready'): void
 }>()
 
 const nodeTypes = {
@@ -139,6 +154,7 @@ const nodeTypes = {
 }
 
 const FIT_VIEW_MAX_ZOOM = 1.15
+const FOCUS_MIN_ZOOM = 0.84
 
 const flowId = `netops-${props.mode}-${props.topologyId}`
 const api = useVueFlow(flowId)
@@ -222,6 +238,7 @@ function buildNodes(resetPositions: boolean): FlowNode[] {
 function buildEdges(): FlowEdge[] {
   const activeEdges = new Set(props.activeEdgeIds ?? [])
   const hasActive = activeEdges.size > 0
+  const positions = new Map(props.nodes.map((node) => [node.id, node.position]))
   return props.edges.map((edge) => {
     const direction = edge.direction ?? 'none'
     const isActive = activeEdges.has(edge.id)
@@ -232,15 +249,22 @@ function buildEdges(): FlowEdge[] {
     if (isSelected) classes.push('is-selected')
     if (hasActive && !isActive) classes.push('is-dimmed')
 
+    const sourcePos = positions.get(edge.source)
+    const targetPos = positions.get(edge.target)
+    const hasLabel = Boolean(edge.label && edge.label.trim() !== '')
+    const labelVisible =
+      hasLabel &&
+      (sourcePos === undefined || targetPos === undefined || shouldShowEdgeLabel(sourcePos, targetPos))
+
     const nextEdge: FlowEdge = {
       id: edge.id,
       source: edge.source,
       target: edge.target,
-      type: 'default',
-      label: edge.label && edge.label.trim() !== '' ? edge.label : undefined,
+      type: 'straight',
+      label: labelVisible ? edge.label : undefined,
       labelShowBg: true,
-      labelBgPadding: [6, 3],
-      labelBgBorderRadius: 4,
+      labelBgPadding: [5, 2],
+      labelBgBorderRadius: 3,
       selectable: true,
       focusable: true,
       deletable: false,
@@ -270,7 +294,7 @@ function syncGraph(resetPositions = false): void {
 function fitWhenReady(): void {
   nextTick(() => {
     window.requestAnimationFrame(() => {
-      void fitView()
+      void fitView().finally(() => emit('ready'))
     })
   })
 }
@@ -342,6 +366,19 @@ function fitView(): Promise<boolean> {
   return api.fitView({ padding: props.fitViewPadding, duration: 0, maxZoom: FIT_VIEW_MAX_ZOOM })
 }
 
+function fitToNodes(nodeIds: string[]): Promise<boolean> {
+  const known = new Set(flowNodes.value.map((node) => node.id))
+  const nodes = [...new Set(nodeIds)].filter((id) => known.has(id))
+  if (nodes.length === 0) return fitView()
+  return api.fitView({
+    nodes,
+    padding: props.fitViewPadding,
+    duration: 0,
+    minZoom: FOCUS_MIN_ZOOM,
+    maxZoom: FIT_VIEW_MAX_ZOOM,
+  })
+}
+
 function getViewport(): ViewportTransform {
   return api.getViewport()
 }
@@ -391,6 +428,7 @@ defineExpose({
   zoomIn,
   zoomOut,
   fitView,
+  fitToNodes,
   screenToFlow,
   getViewport,
   getCanvasRect,

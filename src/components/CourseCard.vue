@@ -2,9 +2,9 @@
 import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
 import { courseById, levelMeta } from '@/content'
+import { resolveCourseProgressState, resolveVisitedStepIds } from '@/domain/learning'
+import type { CourseProgressState } from '@/domain/learning'
 import type { Course, LocalProgress } from '@/domain/types'
-
-type ProgressState = 'completed' | 'reading' | 'attempted' | 'new'
 
 const props = withDefaults(
   defineProps<{
@@ -32,39 +32,36 @@ const labStatus = computed(() => {
   return { label: '文档指导', tone: 'warn' }
 })
 
-const storedStepIndex = computed(() => {
-  const stepId = props.progress?.lastStepId
-  if (!stepId) return -1
-  return props.course.steps.findIndex((step) => step.id === stepId)
-})
+const storedVisitedStepIds = computed(() =>
+  resolveVisitedStepIds(props.progress, props.course.steps),
+)
 
-const readStepCount = computed(() => (storedStepIndex.value >= 0 ? storedStepIndex.value + 1 : 0))
+const readStepCount = computed(() => storedVisitedStepIds.value.length)
 
-const progressState = computed<ProgressState>(() => {
-  if (!props.progress) return 'new'
-  if (props.progress.read) return 'completed'
-  if (readStepCount.value > 0) return 'reading'
-  if (props.progress.challengeAttempted) return 'attempted'
-  return 'new'
-})
+const progressState = computed<CourseProgressState>(() =>
+  resolveCourseProgressState(props.progress, props.course.steps),
+)
 
 const progressLabel = computed(() => {
   if (progressState.value === 'completed') return '已完成'
-  if (progressState.value === 'reading') return `已读 ${readStepCount.value}/${props.course.steps.length}`
+  if (progressState.value === 'reached-end') {
+    return `已到末步 · ${readStepCount.value}/${props.course.steps.length}`
+  }
+  if (progressState.value === 'reading') return `已浏览 ${readStepCount.value}/${props.course.steps.length}`
   if (progressState.value === 'attempted') return '已尝试挑战'
   return '未开始'
 })
 
 const progressPercent = computed(() => {
   if (progressState.value === 'completed') return 100
-  if (progressState.value === 'reading') {
+  if (progressState.value === 'reading' || progressState.value === 'reached-end') {
     return Math.round((readStepCount.value / props.course.steps.length) * 100)
   }
   return 0
 })
 
 const showPercent = computed(
-  () => progressState.value === 'completed' || progressState.value === 'reading',
+  () => progressState.value === 'completed' || progressState.value === 'reading' || progressState.value === 'reached-end',
 )
 </script>
 
@@ -178,6 +175,14 @@ const showPercent = computed(
 
 .course-card[data-progress-state='reading'] .course-progress-bar i {
   background: linear-gradient(90deg, var(--accent-deep), var(--accent));
+}
+
+.course-card[data-progress-state='reached-end'] .course-progress-label {
+  color: var(--warn);
+}
+
+.course-card[data-progress-state='reached-end'] .course-progress-bar i {
+  background: var(--warn);
 }
 
 .course-card[data-progress-state='attempted'] .course-progress-label {

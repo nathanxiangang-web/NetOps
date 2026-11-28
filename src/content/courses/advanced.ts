@@ -30,8 +30,8 @@ export const advancedCourses: Course[] = [
       {
         id: 'mpls-step-vrf',
         title: 'VRF 把一台 PE 拆成多台虚拟路由器',
-        plainText: '同一台 PE-2 连接 CE-B 和 CE-C，两个租户可能都用 192.0.2.0/24。VRF 让每个租户拥有独立的路由表和接口集合，互不可见。',
-        professionalText: 'VRF 是独立的路由与转发表实例，接口通过绑定语句进入某个 VRF。不同 VRF 可以配置完全相同的地址前缀而不冲突。默认情况下 VRF 之间没有路由泄漏，跨 VRF 访问必须显式配置。',
+        plainText: 'PE-1 只承载 VPN-A，接入 CE-A 站点 192.0.2.0/24；PE-2 同时承载 VPN-A 与 VPN-B，分别接入 CE-B 的 198.51.100.0/24 与 CE-C 的 192.0.2.0/24。CE-A 与 CE-C 使用相同前缀，但落在不同 VRF，互不可见。',
+        professionalText: 'VRF 是独立的路由与转发表实例，接口通过绑定语句进入某个 VRF。PE-2 上 VPN-A 与 VPN-B 可以配置完全相同的 192.0.2.0/24 前缀而不冲突。默认情况下 VRF 之间没有路由泄漏，跨 VRF 访问必须显式配置。',
         focusNodeIds: ['pe-1', 'pe-2', 'ce-b', 'ce-c'],
         focusEdgeIds: ['mpls-pe2-ceb', 'mpls-pe2-cec'],
         evidenceText: '对比 PE-2 上两个 VRF 的路由表，观察相同前缀分别出现在不同表中，且下一跳与出接口互不影响。',
@@ -40,8 +40,8 @@ export const advancedCourses: Course[] = [
       {
         id: 'mpls-step-rd-rt',
         title: 'RD 与 RT：标识和引入不是一回事',
-        plainText: 'RD 像一个附加在路由前的编号，让两个租户相同的 192.0.2.0/24 在骨干里变成两条不同的路由。RT 则决定这条路由被哪些 VRF 接收。',
-        professionalText: 'RD 由 8 字节组成，与 IPv4 前缀拼接成 VPNv4 前缀，用于在控制面唯一标识一条租户路由。RT 是 BGP 扩展团体属性，导出方向标记路由归属，导入方向决定哪些 VRF 接收该路由。RD 不控制导入导出，RT 不改变前缀唯一性。',
+        plainText: 'RD 像一个附加在路由前的编号，让 CE-A 与 CE-C 相同的 192.0.2.0/24 在骨干里变成两条不同的路由。RT 则决定这条路由被哪些 VRF 接收。本课 VPN-A 使用 RD 65000:1 / RT 65000:1，VPN-B 使用 RD 65000:2 / RT 65000:2。',
+        professionalText: 'RD 由 8 字节组成，与 IPv4 前缀拼接成 VPNv4 前缀，用于在控制面唯一标识一条租户路由。RT 是 BGP 扩展团体属性，导出方向标记路由归属，导入方向决定哪些 VRF 接收该路由。RD 不控制导入导出，RT 不改变前缀唯一性。本课 VPN-A 与 VPN-B 分别使用 65000:1 与 65000:2，PE-1 不建立 VPN-B。',
         focusNodeIds: ['pe-1', 'pe-2'],
         focusEdgeIds: ['mpls-pe1-p1', 'mpls-p2-pe2'],
         evidenceText: '查看 VPNv4 路由携带的 RD 与扩展团体，核对两端 VRF 的导入导出 RT 是否成对匹配。',
@@ -50,8 +50,8 @@ export const advancedCourses: Course[] = [
       {
         id: 'mpls-step-vpnv4',
         title: '本课 PE 间使用 VPNv4 地址族',
-        plainText: 'PE 之间建立 MP-BGP 会话。在本课的 L3VPN 场景里启用 VPNv4 地址族，把各 VRF 的路由加上 RD 后作为 VPNv4 路由互相传递。MP-BGP 是承载多地址族的扩展框架，IPv4、IPv6、EVPN 等都可作为地址族；本课只讨论 L3VPN 的 VPNv4。P 设备不参与这个会话，也不保存客户路由。',
-        professionalText: 'MP-BGP 通过多协议扩展在同一 BGP 会话中承载多种地址族，例如 IPv4、IPv6、VPNv4、EVPN 等；本课只启用并讨论 VPNv4。PE 之间通常使用环回口建立 IBGP 会话，路由传递的是 VPNv4 前缀、下一跳、RD 与 RT 等属性。P 设备只做标签转发，因此客户路由规模不会压到核心。',
+        plainText: 'PE 之间建立 MP-BGP 会话。在本课的 L3VPN 场景里启用 VPNv4 地址族，把各 VRF 的路由加上 RD 后作为 VPNv4 路由互相传递。MP-BGP 是承载多地址族的扩展框架，IPv4、IPv6、EVPN 等都可作为地址族；本课只讨论 L3VPN 的 VPNv4。P 设备不参与这个会话，也不保存客户路由。PE-1 与 PE-2 使用 LoopBack0 203.0.113.1 与 203.0.113.2 建立 AS 65000 的 IBGP。',
+        professionalText: 'MP-BGP 通过多协议扩展在同一 BGP 会话中承载多种地址族，例如 IPv4、IPv6、VPNv4、EVPN 等；本课只启用并讨论 VPNv4。PE 之间通常使用环回口建立 IBGP 会话，路由传递的是 VPNv4 前缀、下一跳、RD 与 RT 等属性。本课 PE-1 与 PE-2 的 VPNv4 peer 分别指向对端 LoopBack0 203.0.113.2 与 203.0.113.1，AS 为 65000。P 设备只做标签转发，因此客户路由规模不会压到核心。',
         focusNodeIds: ['pe-1', 'p-1', 'p-2', 'pe-2'],
         focusEdgeIds: ['mpls-pe1-p1', 'mpls-p1-p2', 'mpls-p2-pe2'],
         evidenceText: '在 PE 上确认 VPNv4 邻居状态与收到的路由数量，在 P 上确认没有 VPNv4 邻居。',
@@ -60,8 +60,8 @@ export const advancedCourses: Course[] = [
       {
         id: 'mpls-step-labels',
         title: 'LDP 给外层，VPN 给内层',
-        plainText: '进入骨干的包通常带两层标签：外层由 LDP 分配，用来在 P 之间逐跳转发；内层由 VPN 分配，用来告诉出口 PE 这个包属于哪个 VRF。',
-        professionalText: '外层标签对应骨干的标签交换路径，P 设备按外层标签换标签并转发。内层标签在出口 PE 弹出后决定进入哪个 VRF。常见实现会在倒数第二跳弹出外层标签，出口 PE 依据内层标签完成 VRF 归属判断。',
+        plainText: '进入骨干的包通常带两层标签：外层由 LDP 分配，用来在 P 之间逐跳转发；内层由 VPN 分配，用来告诉出口 PE 这个包属于哪个 VRF。本课 PE-1 到 PE-2 的外层标签沿 PE-1—P-1—P-2—PE-2 由 LDP 分发。',
+        professionalText: '外层标签对应骨干的标签交换路径，P 设备按外层标签换标签并转发。内层标签在出口 PE 弹出后决定进入哪个 VRF。本课骨干链路 PE-1—P-1、P-1—P-2、P-2—PE-2 与各 LoopBack0 均启用 MPLS 与 LDP，常见实现会在倒数第二跳弹出外层标签，出口 PE 依据内层标签完成 VRF 归属判断。',
         focusNodeIds: ['pe-1', 'p-1', 'p-2', 'pe-2'],
         focusEdgeIds: ['mpls-pe1-p1', 'mpls-p1-p2', 'mpls-p2-pe2'],
         evidenceText: '在 PE 入口查看压入的标签栈，在 P 上查看外层标签交换，在出口 PE 查看内层标签与 VRF 的对应关系。',
@@ -70,8 +70,8 @@ export const advancedCourses: Course[] = [
       {
         id: 'mpls-step-troubleshoot',
         title: '排障顺序：入 VRF 到回程',
-        plainText: '跨租户不通时，不要一上来就抓包。先确认源 CE 的路由是否进入正确 VRF，再确认 VPNv4 路由是否到达对端 PE，最后确认回程路由是否回到同一个 VRF。',
-        professionalText: '排查顺序通常是接入侧 VRF 绑定与路由、PE 间 VPNv4 会话与 RT 匹配、标签转发路径、出口 VRF 路由与回程。任一环节缺失都会表现为端到端不通，但现象不同。',
+        plainText: 'CE-A 访问 CE-B 的 198.51.100.0/24 应通；CE-A 访问 CE-C 的 192.0.2.0/24 虽然前缀与 CE-A 站点相同，但属于 VPN-B，默认应不通。排查时先确认源 CE 的路由进入哪个 VRF，再确认 VPNv4 路由与 RT 是否匹配，最后确认回程与标签路径。',
+        professionalText: '排查顺序通常是接入侧 VRF 绑定与路由、PE 间 VPNv4 会话与 RT 匹配、标签转发路径、出口 VRF 路由与回程。本课 PE-1 只有 VPN-A，PE-2 同时有 VPN-A 与 VPN-B；CE-A 与 CE-C 前缀相同但 RT 不同，任一环节缺失都会表现为端到端不通，但现象不同。',
         focusNodeIds: ['ce-a', 'pe-1', 'pe-2', 'ce-b'],
         focusEdgeIds: ['mpls-cea-pe1', 'mpls-pe2-ceb'],
         evidenceText: '逐段记录源 VRF 路由、VPNv4 路由、标签转发表与回程路由四项证据，定位第一处缺失。',
@@ -82,7 +82,7 @@ export const advancedCourses: Course[] = [
       {
         heading: '同一前缀为何能重复出现',
         paragraphs: [
-          '多个租户各自规划私网地址时，很容易都选到 192.0.2.0/24 这类常见前缀。若骨干只有一张全局路由表，这些前缀会互相覆盖，后学的路由把先学的挤掉。',
+          '多个租户各自规划私网地址时，很容易都选到 192.0.2.0/24 这类常见前缀。本课 CE-A 与 CE-C 正是这种情况。若骨干只有一张全局路由表，这些前缀会互相覆盖，后学的路由把先学的挤掉。',
           'VRF 让每张租户路由表独立存在，RD 让相同前缀在骨干控制面里获得不同标识，RT 再决定谁能收到。三者合起来，才让一张物理骨干承载多个逻辑上互不可见的网络。',
         ],
         bullets: ['VRF 负责转发隔离', 'RD 负责控制面唯一标识', 'RT 负责路由导入导出'],
@@ -147,107 +147,348 @@ export const advancedCourses: Course[] = [
     ],
     lab: {
       platform: 'eNSP',
-      devices: ['AR 系列路由器 7 台，分别扮演 CE-A、PE-1、P-1、P-2、PE-2、CE-B、CE-C', 'PE 与 P 使用支持 MPLS、LDP 与 BGP VPNv4 的型号，具体能力以厂商文档为准', '实验主机一台用于记录配置与结果'],
+      devices: [
+        '7 台 AR 系列路由器：CE-A、PE-1、P-1、P-2、PE-2、CE-B、CE-C',
+        'PE 与 P 需支持 MPLS、LDP 与 BGP VPNv4，具体能力以厂商文档为准',
+        '合法替代：7 台支持 MPLS 的 Linux/FRR 路由器，按同一地址与 VRF 规划搭建',
+        '实验主机一台用于记录配置与结果',
+      ],
       versions: '以合法取得且受支持的镜像版本为准',
       requirements: [
-        '使用支持 MPLS、LDP 与 BGP VPNv4 的 AR 或 CE 镜像，具体型号能力以厂商文档为准。',
-        '若本地 eNSP 环境不支持 MPLS 相关模块，改用两台 Linux 路由器加 FRRouting 的替代实验，仅验证 VRF 与 BGP 路由隔离，标签转发部分仅理论。',
-        '替代实验同样标注 guide-only，不声称已在指定平台运行。',
+        '使用支持 MPLS、LDP 与 BGP VPNv4 的 AR 或等价路由器镜像，具体能力以厂商文档为准。',
+        '若本地 eNSP 环境不支持 MPLS 相关模块，改用支持 MPLS 的 Linux 路由器加 FRRouting 替代；替代实验同样只做 guide-only，不声称已在指定平台运行。',
+        '骨干使用 AS 65000；PE-1 与 PE-2 通过 LoopBack0 建立 VPNv4 IBGP。',
+        'VPN-A 使用 RD 65000:1、RT 65000:1；VPN-B 使用 RD 65000:2、RT 65000:2；PE-1 只建 VPN-A，PE-2 建 VPN-A 与 VPN-B。',
+        'CE-A 站点与 CE-C 站点都使用 192.0.2.0/24，二者属于不同 VRF，这是本课隔离验证的核心。',
       ],
       addressing: [
-        '租户 A 私网 192.0.2.0/24，租户 B 私网同样使用 192.0.2.0/24。',
-        '租户 C 私网 198.51.100.0/24，用于观察第三个 VRF 的导入导出。',
-        'PE-1 与 PE-2 环回口及 PE 间互联使用 203.0.113.0/24。',
-        'CE 与 PE 之间使用各自私网网段中的可用地址。',
+        'CE-A · G0/0/1 · 203.0.113.25/30 · 接 PE-1 G0/0/0（VPN-A）',
+        'CE-A · G0/0/0 · 192.0.2.10/24 · VPN-A 站点 LAN',
+        'PE-1 · G0/0/0 · 203.0.113.26/30 · 绑定 VPN-A，对端 CE-A',
+        'PE-1 · G0/0/1 · 203.0.113.9/30 · 接 P-1 G0/0/0，骨干 OSPF+LDP',
+        'PE-1 · LoopBack0 · 203.0.113.1/32 · LSR-ID 与 VPNv4 IBGP 源地址',
+        'P-1 · LoopBack0 · 203.0.113.3/32 · LSR-ID',
+        'P-1 · G0/0/0 · 203.0.113.10/30 · 接 PE-1 G0/0/0',
+        'P-1 · G0/0/1 · 203.0.113.13/30 · 接 P-2 G0/0/0',
+        'P-2 · LoopBack0 · 203.0.113.4/32 · LSR-ID',
+        'P-2 · G0/0/0 · 203.0.113.14/30 · 接 P-1 G0/0/1',
+        'P-2 · G0/0/1 · 203.0.113.17/30 · 接 PE-2 G0/0/0',
+        'PE-2 · LoopBack0 · 203.0.113.2/32 · LSR-ID 与 VPNv4 IBGP 源地址',
+        'PE-2 · G0/0/0 · 203.0.113.18/30 · 接 P-2 G0/0/1，骨干 OSPF+LDP',
+        'PE-2 · G0/0/1 · 203.0.113.30/30 · 绑定 VPN-A，对端 CE-B',
+        'PE-2 · G0/0/2 · 203.0.113.34/30 · 绑定 VPN-B，对端 CE-C',
+        'CE-B · G0/0/1 · 203.0.113.29/30 · 接 PE-2 G0/0/1（VPN-A）',
+        'CE-B · G0/0/0 · 198.51.100.10/24 · VPN-A 站点 LAN',
+        'CE-C · G0/0/1 · 203.0.113.33/30 · 接 PE-2 G0/0/2（VPN-B）',
+        'CE-C · G0/0/0 · 192.0.2.20/24 · VPN-B 站点 LAN，与 CE-A 的 192.0.2.0/24 同前缀但不同 VRF',
+        'VPN-A · VRF · RD 65000:1 / RT 65000:1 · PE-1 与 PE-2 各建一份',
+        'VPN-B · VRF · RD 65000:2 / RT 65000:2 · 仅 PE-2 建立；PE-1 不建 VPN-B',
+        'PE-1/PE-2 · BGP AS 65000 · VPNv4 IBGP · 使用 LoopBack0 互指，peer 203.0.113.2 / 203.0.113.1',
       ],
       tasks: [
         {
           title: '建立 VRF 与接入',
           steps: [
-            '在 PE-1 与 PE-2 上分别为租户 A、B、C 创建 VRF。',
-            '把连接对应 CE 的接口绑定到 VRF 并配置私网地址。',
-            '在 CE 侧配置指向 PE 的默认路由或静态路由。',
-            '确认每个 VRF 的路由表只包含本租户前缀。',
+            '在 PE-1 上创建 VPN-A，在 PE-2 上创建 VPN-A 与 VPN-B。',
+            '把 PE-1 G0/0/0 绑定 VPN-A，PE-2 G0/0/1 绑定 VPN-A、G0/0/2 绑定 VPN-B。',
+            '在 CE-A、CE-B、CE-C 上配置接口与指向 PE 的默认路由。',
+            '确认 PE-2 上 VPN-A 与 VPN-B 的路由表各自独立，CE-A 与 CE-C 的 192.0.2.0/24 不在同一张表内。',
           ],
-          observe: '记录每个 VRF 的路由条目数量，确认相同 192.0.2.0/24 在不同 VRF 中同时存在。',
+          observe: '记录每个 VRF 的路由条目，确认相同前缀只在各自 VRF 中出现。',
         },
         {
-          title: '配置 RD、RT 与 MP-BGP',
+          title: '配置 RD、RT、静态导入与 VPNv4 IBGP',
           steps: [
-            '为每个 VRF 配置唯一的 RD 与导入导出 RT。',
-            '在 PE-1 与 PE-2 之间建立 IBGP 会话并启用 VPNv4 地址族。',
-            '确认两端 VPNv4 邻居进入 Established。',
-            '检查对端 VPNv4 路由是否携带预期 RT 并导入目标 VRF。',
+            '为 VPN-A 配置 RD 65000:1、RT 65000:1；为 VPN-B 配置 RD 65000:2、RT 65000:2。',
+            '在 PE-1/PE-2 的 VRF 中配置指向 CE 的静态路由，并在 BGP vpn-instance 地址族下 import-route static。',
+            'PE-1 与 PE-2 使用 LoopBack0 建立 AS 65000 的 IBGP，启用 VPNv4 地址族。',
+            '确认 VPNv4 邻居进入 Established，检查收到的路由携带预期 RD/RT。',
           ],
-          observe: '对比导入前后目标 VRF 的路由表，确认路由来自远端 PE 而非本地直连。',
+          observe: '对比导入前后目标 VRF 路由表，确认 198.51.100.0/24 在 VPN-A 中来自远端 PE。',
         },
         {
-          title: '启用 LDP 与验证标签转发',
+          title: '启用 LDP 并验证隔离',
           steps: [
-            '在 PE 与 P 的骨干接口及环回口启用 MPLS 与 LDP。',
+            '在 PE-1、P-1、P-2、PE-2 的骨干接口与 LoopBack0 启用 MPLS 与 LDP。',
             '确认 PE 与 P 之间的 LDP 会话建立。',
-            '从 CE-A 向 CE-B 发起连通性测试。',
-            '在 PE 入口与 P 上分别查看标签栈与标签转发表。',
+            '从 CE-A ping CE-B 的 198.51.100.10，确认 VPN-A 内两个站点互通。',
+            '从 CE-A ping CE-C 的 192.0.2.20，确认相同 192.0.2.0/24 前缀在 VPN-B 中不可达。',
+            '在 PE-1/PE-2 上查看 VRF 路由、VPNv4 路由、LDP 会话与 LSP。',
           ],
-          observe: '确认入口出现两层标签，核心只交换外层标签，出口 PE 依据内层标签进入正确 VRF。',
+          observe: '入口出现两层标签，核心只交换外层标签，出口 PE 依据内层标签进入正确 VRF。',
         },
       ],
       commands: [
         {
-          title: 'PE-1 上创建 VRF 并绑定接口',
+          title: 'P-1 完整配置：LoopBack、骨干接口、OSPF 与 MPLS LDP（VRP）',
           language: 'text',
-          code: `ip vpn-instance tenant-a
+          code: `system-view
+sysname P-1
+mpls lsr-id 203.0.113.3
+mpls
+mpls ldp
+interface LoopBack0
+ ip address 203.0.113.3 255.255.255.255
+ mpls
+ mpls ldp
+ quit
+interface GigabitEthernet0/0/0
+ ip address 203.0.113.10 255.255.255.252
+ mpls
+ mpls ldp
+ quit
+interface GigabitEthernet0/0/1
+ ip address 203.0.113.13 255.255.255.252
+ mpls
+ mpls ldp
+ quit
+ospf 1 router-id 203.0.113.3
+ area 0
+  network 203.0.113.0 0.0.0.255
+  quit
+ quit
+display mpls ldp session
+display mpls lsp
+display ip routing-table`,
+        },
+        {
+          title: 'P-2 完整配置：LoopBack、骨干接口、OSPF 与 MPLS LDP（VRP）',
+          language: 'text',
+          code: `system-view
+sysname P-2
+mpls lsr-id 203.0.113.4
+mpls
+mpls ldp
+interface LoopBack0
+ ip address 203.0.113.4 255.255.255.255
+ mpls
+ mpls ldp
+ quit
+interface GigabitEthernet0/0/0
+ ip address 203.0.113.14 255.255.255.252
+ mpls
+ mpls ldp
+ quit
+interface GigabitEthernet0/0/1
+ ip address 203.0.113.17 255.255.255.252
+ mpls
+ mpls ldp
+ quit
+ospf 1 router-id 203.0.113.4
+ area 0
+  network 203.0.113.0 0.0.0.255
+  quit
+ quit
+display mpls ldp session
+display mpls lsp
+display ip routing-table`,
+        },
+        {
+          title: 'PE-1 完整配置：VPN-A VRF、接口绑定、OSPF、LDP、VPNv4 IBGP 与静态导入（VRP）',
+          language: 'text',
+          code: `system-view
+sysname PE-1
+mpls lsr-id 203.0.113.1
+mpls
+mpls ldp
+ip vpn-instance vpn-a
  ipv4-family
   route-distinguisher 65000:1
   vpn-target 65000:1 export-extcommunity
   vpn-target 65000:1 import-extcommunity
-interface GigabitEthernet0/0/1
- ip binding vpn-instance tenant-a
- ip address 192.0.2.1 255.255.255.0`,
-        },
-        {
-          title: 'PE-1 上启用 MPLS LDP 与 VPNv4 邻居',
-          language: 'text',
-          code: `mpls lsr-id 203.0.113.1
-mpls
-mpls ldp
+  quit
+ quit
 interface LoopBack0
  ip address 203.0.113.1 255.255.255.255
  mpls
  mpls ldp
+ quit
+interface GigabitEthernet0/0/0
+ ip binding vpn-instance vpn-a
+ ip address 203.0.113.26 255.255.255.252
+ quit
+interface GigabitEthernet0/0/1
+ ip address 203.0.113.9 255.255.255.252
+ mpls
+ mpls ldp
+ quit
+ospf 1 router-id 203.0.113.1
+ area 0
+  network 203.0.113.0 0.0.0.255
+  quit
+ quit
+ip route-static vpn-instance vpn-a 192.0.2.0 255.255.255.0 203.0.113.25
 bgp 65000
  peer 203.0.113.2 as-number 65000
  peer 203.0.113.2 connect-interface LoopBack0
  ipv4-family vpnv4
-  peer 203.0.113.2 enable`,
+  peer 203.0.113.2 enable
+  quit
+ ipv4-family vpn-instance vpn-a
+  import-route static
+  quit
+ quit
+display ip routing-table vpn-instance vpn-a
+display bgp vpnv4 all routing-table
+display mpls ldp session`,
         },
         {
-          title: '核对 VRF 路由与标签的只读命令',
+          title: 'PE-2 完整配置：VPN-A/VPN-B VRF、接口绑定、OSPF、LDP、VPNv4 IBGP 与静态导入（VRP）',
           language: 'text',
-          code: `display ip routing-table vpn-instance tenant-a
+          code: `system-view
+sysname PE-2
+mpls lsr-id 203.0.113.2
+mpls
+mpls ldp
+ip vpn-instance vpn-a
+ ipv4-family
+  route-distinguisher 65000:1
+  vpn-target 65000:1 export-extcommunity
+  vpn-target 65000:1 import-extcommunity
+  quit
+ quit
+ip vpn-instance vpn-b
+ ipv4-family
+  route-distinguisher 65000:2
+  vpn-target 65000:2 export-extcommunity
+  vpn-target 65000:2 import-extcommunity
+  quit
+ quit
+interface LoopBack0
+ ip address 203.0.113.2 255.255.255.255
+ mpls
+ mpls ldp
+ quit
+interface GigabitEthernet0/0/0
+ ip address 203.0.113.18 255.255.255.252
+ mpls
+ mpls ldp
+ quit
+interface GigabitEthernet0/0/1
+ ip binding vpn-instance vpn-a
+ ip address 203.0.113.30 255.255.255.252
+ quit
+interface GigabitEthernet0/0/2
+ ip binding vpn-instance vpn-b
+ ip address 203.0.113.34 255.255.255.252
+ quit
+ospf 1 router-id 203.0.113.2
+ area 0
+  network 203.0.113.0 0.0.0.255
+  quit
+ quit
+ip route-static vpn-instance vpn-a 198.51.100.0 255.255.255.0 203.0.113.29
+ip route-static vpn-instance vpn-b 192.0.2.0 255.255.255.0 203.0.113.33
+bgp 65000
+ peer 203.0.113.1 as-number 65000
+ peer 203.0.113.1 connect-interface LoopBack0
+ ipv4-family vpnv4
+  peer 203.0.113.1 enable
+  quit
+ ipv4-family vpn-instance vpn-a
+  import-route static
+  quit
+ ipv4-family vpn-instance vpn-b
+  import-route static
+  quit
+ quit
+display ip routing-table vpn-instance vpn-a
+display ip routing-table vpn-instance vpn-b
 display bgp vpnv4 all routing-table
+display mpls ldp session`,
+        },
+        {
+          title: 'CE-A、CE-B、CE-C 完整接口与默认路由（VRP）',
+          language: 'text',
+          code: `system-view
+sysname CE-A
+interface GigabitEthernet0/0/0
+ ip address 192.0.2.10 255.255.255.0
+ quit
+interface GigabitEthernet0/0/1
+ ip address 203.0.113.25 255.255.255.252
+ quit
+ip route-static 0.0.0.0 0.0.0.0 203.0.113.26
+display ip routing-table
+
+system-view
+sysname CE-B
+interface GigabitEthernet0/0/0
+ ip address 198.51.100.10 255.255.255.0
+ quit
+interface GigabitEthernet0/0/1
+ ip address 203.0.113.29 255.255.255.252
+ quit
+ip route-static 0.0.0.0 0.0.0.0 203.0.113.30
+display ip routing-table
+
+system-view
+sysname CE-C
+interface GigabitEthernet0/0/0
+ ip address 192.0.2.20 255.255.255.0
+ quit
+interface GigabitEthernet0/0/1
+ ip address 203.0.113.33 255.255.255.252
+ quit
+ip route-static 0.0.0.0 0.0.0.0 203.0.113.34
+display ip routing-table`,
+        },
+        {
+          title: 'RT 不匹配与 LDP 故障注入/恢复（VRP）',
+          language: 'text',
+          code: `system-view
+ip vpn-instance vpn-a
+ ipv4-family
+  undo vpn-target 65000:1 import-extcommunity
+  vpn-target 65000:99 import-extcommunity
+  quit
+ quit
+display ip routing-table vpn-instance vpn-a
+display bgp vpnv4 all routing-table
+
+system-view
+ip vpn-instance vpn-a
+ ipv4-family
+  undo vpn-target 65000:99 import-extcommunity
+  vpn-target 65000:1 import-extcommunity
+  quit
+ quit
+display ip routing-table vpn-instance vpn-a
+
+system-view
+interface GigabitEthernet0/0/0
+ undo mpls ldp
+ quit
 display mpls ldp session
-display mpls lsp`,
+display mpls lsp
+interface GigabitEthernet0/0/0
+ mpls ldp
+ quit
+display mpls ldp session`,
         },
       ],
       verification: [
-        '两个租户的 VRF 路由表中同时存在 192.0.2.0/24，且下一跳分别指向各自的远端 PE。',
-        'PE 间 VPNv4 邻居状态为 Established，收到的 VPNv4 路由携带预期 RT。',
+        'PE-1 的 VPN-A 路由表出现 192.0.2.0/24 与 198.51.100.0/24；PE-2 的 VPN-A 路由表出现 198.51.100.0/24，VPN-B 路由表出现 192.0.2.0/24。',
+        'PE 间 VPNv4 邻居状态为 Established，VPN-A 与 VPN-B 路由分别携带 RT 65000:1 与 65000:2。',
         'PE 入口标签栈包含内层与外层两个标签，P 上只按外层标签交换。',
-        'CE-A 到 CE-B 的往返路径都落在各自 VRF 中，未出现跨 VRF 泄漏。',
+        'CE-A ping CE-B 的 198.51.100.10 通；CE-A ping CE-C 的 192.0.2.20 不通。',
+        'display mpls ldp session 显示 PE/P 之间 Operational；display mpls lsp 显示到达 PE-2 LoopBack0 的 LSP。',
+        'PE-1 没有 VPN-B VRF，CE-C 的 192.0.2.0/24 不会进入 PE-1 的 VPN-A 路由表。',
       ],
       expected: [
-        '租户 A 与租户 B 使用相同私网前缀，但端到端互不可见。',
-        '删除对端 RT 导入后，VPNv4 路由仍存在，目标 VRF 路由表消失。',
-        '关闭 LDP 后，VPNv4 控制面仍正常，但标签转发中断。',
+        'VPN-A 的 CE-A 与 CE-B 两个站点互通，CE-A 访问 VPN-B 的 CE-C 同前缀地址失败。',
+        'CE-A 与 CE-C 都使用 192.0.2.0/24，但分属 VPN-A 与 VPN-B，前缀相同不等于可达。',
+        '删除 PE-2 上 VPN-A 的导入 RT 后，VPNv4 路由仍存在，PE-2 的 VPN-A 路由表不再导入该路由。',
+        '关闭 PE-1 与 P-1 之间的 LDP 后，VPNv4 控制面仍可能正常，但标签转发中断，CE-A 到 CE-B 不通。',
       ],
       faults: [
-        '把两个 VRF 的 RT 配成相同值，观察是否出现本不该有的路由导入。',
-        '删除某一侧 VRF 的导入 RT，观察控制面与转发面现象差异。',
+        '把 PE-2 的 VPN-A 导入 RT 从 65000:1 改为 65000:99，观察 CE-A 到 CE-B 中断而 VPNv4 路由仍在。',
+        '在没有 VPN-B VRF 的 PE-1 上尝试导入 RT 65000:2，观察相同 192.0.2.0/24 仍不能进入 VPN-A。',
+        '在 P-1 上 undo mpls ldp 或 shutdown 骨干接口，观察 LDP 会话消失与转发中断。',
       ],
       recovery: [
-        '恢复 RT 配置后，确认目标 VRF 路由重新出现且无多余路由。',
-        '重新启用 LDP 并等待会话恢复，确认标签路径与端到端连通性同时恢复。',
+        '恢复 VPN-A 的导入 RT 为 65000:1 后，确认 PE-2 的 VPN-A 路由重新出现且 CE-A 到 CE-B 恢复。',
+        '恢复 LDP 配置或接口后，等待会话重新 Operational，确认标签路径与端到端连通性同时恢复。',
       ],
       status: 'guide-only',
       statusNote: '依据公开标准与厂商文档编写，尚未在指定平台实机执行。',
@@ -261,6 +502,7 @@ display mpls lsp`,
       {
         id: 'mpls-choice-rd-rt',
         kind: 'choice',
+        reviewStepIds: ['mpls-step-vrf', 'mpls-step-rd-rt'],
         prompt: '同一 PE 上两个 VRF 使用相同 192.0.2.0/24，默认情况下会怎样？',
         hint: '先想 VRF 的路由表是否共享。',
         options: [
@@ -273,6 +515,7 @@ display mpls lsp`,
       {
         id: 'mpls-open-established',
         kind: 'open',
+        reviewStepIds: ['mpls-step-vpnv4', 'mpls-step-troubleshoot'],
         prompt: 'VPNv4 会话已经 Established，但两端 CE 仍不通，列出你的排查顺序和每一步的判定依据。',
         hint: '把控制面、标签面、转发面、回程分开。',
         explanation: '先核对两端 RT 导入导出是否匹配，再确认 VPNv4 路由的下一跳可达，随后检查 LDP 标签路径，最后确认出口 VRF 与回程路由。会话状态只证明 BGP 能力协商成功。',
@@ -450,6 +693,7 @@ display mpls lsp`,
         'eNSP 中两台 AR 通过交换机互联，配置 VRRP 虚拟网关 192.0.2.254。',
         '防火墙会话同步不作为 eNSP 必做项，eNSP 不具备状态化安全设备能力时会话同步部分仅理论；若需观察状态化行为，在 EVE-NG 中使用合法取得的安全设备镜像做可选扩展。',
         '所有地址为合成实验地址，不对应任何真实网络。',
+        '本课拓扑用于机制示意；实验地址以本实验列表为准，二者不要求逐节点相同。',
       ],
       addressing: [
         'VRRP 虚拟网关 192.0.2.254/24。',
@@ -546,6 +790,7 @@ display arp all`,
       {
         id: 'ha-choice-tcp',
         kind: 'choice',
+        reviewStepIds: ['ha-step-vrrp', 'ha-step-session'],
         prompt: 'VRRP 切换成功，但已有 TCP 会话断开，最可能的原因是什么？',
         hint: 'VRRP 保护的是哪一层？',
         options: [
@@ -558,6 +803,7 @@ display arp all`,
       {
         id: 'ha-open-single-point',
         kind: 'open',
+        reviewStepIds: ['ha-step-neighbor', 'ha-step-boundary'],
         prompt: '主备两台设备都健康，为什么仍可能出现单点？举出至少两个共享故障域并说明如何验证。',
         hint: '从链路、邻居、同步通道、上游设备四个方向想。',
         explanation: '两台设备可能共用一条上行链路、一个上游邻居、一条同步链路或一台核心交换机。验证方法是分别断开每个共享组件，观察业务是否同时受影响。',
@@ -733,6 +979,7 @@ display arp all`,
         '所有虚拟机位于隔离实验网络，使用合成账号与合成口令。',
         '若无法搭建 FreeRADIUS，可只做静态流程判读，按五段证据表逐项填写。',
         '不接入任何真实身份源，不导入真实用户数据。',
+        '本课拓扑用于机制示意；实验地址以本实验列表为准，二者不要求逐节点相同。',
       ],
       addressing: [
         '用户侧 192.0.2.0/24，user-pc 使用 192.0.2.20。',
@@ -828,6 +1075,7 @@ curl -k -i -H 'Authorization: Bearer demo-token' https://198.51.100.20/app-a`,
       {
         id: 'trust-choice-authz',
         kind: 'choice',
+        reviewStepIds: ['trust-step-authn', 'trust-step-policy'],
         prompt: '账号登录成功但访问应用被拒绝，最先应该区分什么？',
         hint: '认证与授权是两个阶段。',
         options: [
@@ -840,6 +1088,7 @@ curl -k -i -H 'Authorization: Bearer demo-token' https://198.51.100.20/app-a`,
       {
         id: 'trust-open-logs',
         kind: 'open',
+        reviewStepIds: ['trust-step-token', 'trust-step-audit'],
         prompt: '如何用日志区分“认证成功但授权失败”和“令牌无效”？分别需要哪些字段？',
         hint: '看认证事件、策略决策与令牌校验三段。',
         explanation: '认证成功会在 IdP 留下成功事件；授权失败会在策略日志留下拒绝原因；令牌无效会在资源侧留下签名、受众或时效校验失败记录。三段字段不同，可据此区分。',
@@ -1016,6 +1265,7 @@ curl -k -i -H 'Authorization: Bearer demo-token' https://198.51.100.20/app-a`,
         '所有虚拟机在隔离网络内运行，使用合成用户与合成桌面池。',
         '显示协议可用 VNC 或 RDP 作为受支持的实验替代，具体端口以所选软件文档为准。',
         '无法搭建虚拟化环境时，按静态判定卡填写四段预期与故障现象。',
+        '本课拓扑用于机制示意；实验地址以本实验列表为准，二者不要求逐节点相同。',
       ],
       addressing: [
         '终端侧 192.0.2.0/24，客户端使用 192.0.2.30。',
@@ -1110,6 +1360,7 @@ time dd if=/dev/zero of=/srv/vdi/test.img bs=1M count=64 oflag=direct`,
       {
         id: 'vdi-choice-control',
         kind: 'choice',
+        reviewStepIds: ['vdi-step-control', 'vdi-step-session'],
         prompt: '控制器显示桌面分配成功，但客户端一直黑屏，最应该先检查哪一段？',
         hint: '分配成功之后还有什么没有建立？',
         options: [
@@ -1122,6 +1373,7 @@ time dd if=/dev/zero of=/srv/vdi/test.img bs=1M count=64 oflag=direct`,
       {
         id: 'vdi-open-storage',
         kind: 'open',
+        reviewStepIds: ['vdi-step-storage', 'vdi-step-evidence'],
         prompt: '存储故障只影响登录还是也会影响使用？分别说明判断依据。',
         hint: '启动阶段读镜像，使用阶段读写用户数据。',
         explanation: '存储不可用会影响虚拟机启动，表现为登录失败；存储延迟升高时虚拟机可能已启动，但文件读写与桌面操作明显变慢。判断依据是宿主机挂载状态、I/O 延迟与应用侧文件操作结果。',
@@ -1296,6 +1548,7 @@ time dd if=/dev/zero of=/srv/vdi/test.img bs=1M count=64 oflag=direct`,
         '交换机需支持端口镜像，配置关键字 observe-port 与 port-mirroring 以实际设备版本为准。',
         '采集主机在隔离网络内运行抓包工具，只抓取合成实验流量。',
         '若设备不支持端口镜像，改用 EVE-NG 中支持镜像的交换机镜像，或只做静态配置判读。',
+        '本课拓扑用于机制示意；实验地址以本实验列表为准，二者不要求逐节点相同。',
       ],
       addressing: [
         '业务侧 192.0.2.0/24，终端使用 192.0.2.50，服务器使用 192.0.2.80。',
@@ -1387,6 +1640,7 @@ ss -s`,
       {
         id: 'obs-choice-down',
         kind: 'choice',
+        reviewStepIds: ['obs-step-boundary'],
         prompt: '镜像观察口 Down 时，业务转发通常会怎样？',
         hint: '端口镜像是否参与转发决策？',
         options: [
@@ -1399,6 +1653,7 @@ ss -s`,
       {
         id: 'obs-open-three-breaks',
         kind: 'open',
+        reviewStepIds: ['obs-step-mirror', 'obs-step-loss'],
         prompt: '业务通但监控平台没有日志，列出三个可能的断点及各自的验证方法。',
         hint: '从镜像源、观察口、采集器、SIEM 四个环节想。',
         explanation: '可能断点包括镜像源选错、观察口或链路故障、采集器过滤或缓冲问题、SIEM 入库失败。验证方法是逐段对比源口计数、观察口计数、采集器收包与 SIEM 索引。',
@@ -1574,6 +1829,7 @@ ss -s`,
         '两台虚拟机位于隔离网络，仅传输合成测试文件。',
         '使用 sha256sum 校验文件完整性，使用 rsync 模拟受控传输。',
         '该实验替代跨域闸门，仅演示暂存、校验与复制延迟，不对应任何真实交换设备。',
+        '本课拓扑用于机制示意；实验地址以本实验列表为准，二者不要求逐节点相同。',
       ],
       addressing: [
         '源域 192.0.2.0/24，src-gw-01 使用 192.0.2.10。',
@@ -1677,6 +1933,7 @@ psql -h 198.51.100.10 -U app -c "SELECT count(*) FROM demo_task;"`,
       {
         id: 'data-choice-202',
         kind: 'choice',
+        reviewStepIds: ['data-step-receipt'],
         prompt: '接口返回 202 Accepted，说明什么？',
         hint: '202 是完成还是受理？',
         options: [
@@ -1689,6 +1946,7 @@ psql -h 198.51.100.10 -U app -c "SELECT count(*) FROM demo_task;"`,
       {
         id: 'data-open-consistency',
         kind: 'open',
+        reviewStepIds: ['data-step-commit', 'data-step-repl'],
         prompt: '如何证明主备数据一致？给出至少两种证据并说明局限。',
         hint: '位点、摘要、行数分别能说明什么？',
         explanation: '可以比较主备复制位点，直接说明备库是否追上；也可以比较关键表的校验值或摘要。行数一致只是粗判，无法发现内容差异。位点一致也不能替代业务层校验。',
@@ -1868,6 +2126,7 @@ psql -h 198.51.100.10 -U app -c "SELECT count(*) FROM demo_task;"`,
         '所有密钥与证书仅用于隔离实验，运行结束即丢弃，不写入任何真实私钥。',
         '文件为合成文本，不包含任何真实数据。',
         '签名验证与证书链检查分开执行，不把 dgst 的结果当作有效期结论。',
+        '本课拓扑用于机制示意；实验地址以本实验列表为准，二者不要求逐节点相同。',
       ],
       addressing: [
         '脚本全部在本机临时目录完成，不需要网络地址。',
@@ -1977,6 +2236,7 @@ openssl x509 -in signer.crt -noout -purpose`,
       {
         id: 'sig-choice-first',
         kind: 'choice',
+        reviewStepIds: ['sig-step-digest', 'sig-step-verify'],
         prompt: '验签失败时，最先应该核对哪一项？',
         hint: '签名是对什么做的运算？',
         options: [
@@ -1989,6 +2249,7 @@ openssl x509 -in signer.crt -noout -purpose`,
       {
         id: 'sig-open-tls-vs-signature',
         kind: 'open',
+        reviewStepIds: ['sig-step-chain', 'sig-step-boundary'],
         prompt: 'TLS 证书与业务签名证书是不是同一件事？说明它们在信任关系中的作用。',
         hint: '一个保护通道，一个保护内容。',
         explanation: '不是同一件事。TLS 证书证明服务端身份并参与通道加密，业务签名证书证明文件签发者与完整性。两者证书、密钥、用途与信任链都独立。',

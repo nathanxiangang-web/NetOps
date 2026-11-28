@@ -142,6 +142,31 @@ describe('内容聚合与校验', () => {
     expect(issues.some((issue) => issue.includes('环'))).toBe(true)
   })
 
+  it('13 门课程 26 个挑战的 reviewStepIds 完整且引用本课程步骤', () => {
+    expect(courses.length).toBe(13)
+    let challengeCount = 0
+    courses.forEach((course) => {
+      const stepIds = new Set(course.steps.map((step) => step.id))
+      course.challenges.forEach((challenge) => {
+        challengeCount += 1
+        const reviewStepIds = challenge.reviewStepIds
+        expect(reviewStepIds, `${course.id}/${challenge.id} 缺少 reviewStepIds`).toBeDefined()
+        expect(
+          reviewStepIds?.length ?? 0,
+          `${course.id}/${challenge.id} reviewStepIds 长度应为 1-2`,
+        ).toBeGreaterThanOrEqual(1)
+        expect(
+          reviewStepIds?.length ?? 0,
+          `${course.id}/${challenge.id} reviewStepIds 长度应为 1-2`,
+        ).toBeLessThanOrEqual(2)
+        ;(reviewStepIds ?? []).forEach((stepId) => {
+          expect(stepIds.has(stepId), `${course.id}/${challenge.id} 引用了非本课程步骤 ${stepId}`).toBe(true)
+        })
+      })
+    })
+    expect(challengeCount).toBe(26)
+  })
+
   it('assertContentValid 抛出带 issues 的错误', () => {
     const data = cloneContent()
     data.topologies[0].nodes[0].ip = '192.168.1.1'

@@ -6,17 +6,20 @@ NetOps 是中文优先的网络拓扑学习与个人知识整理网站：用独�
 
 ## 当前状态
 
-V0.2 学习体验提升版（version `0.2.0`）功能完成，[Ready PR #2](https://github.com/nathanxiangang-web/NetOps/pull/2) 已创建（OPEN、非 Draft、MERGEABLE），功能提交 `cc5bd3f`；位于分支 `feat/netops-v0.2-learning-experience`，基线 `main` 为 `d35b8aa`（V0.1 业务合并 commit `99966c6`）。PR CI 全通过（[run 46152535360](https://github.com/nathanxiangang-web/NetOps/actions/runs/46152535360)：quality/test/browser/safety/netops-gate 全 success）；**未合并 `main`**。docs 回填提交之后的最新 head 与 checks 以 PR 页面为准。实际测试、截图与缺口见 [docs/DELIVERY-V0.2.md](docs/DELIVERY-V0.2.md)。
+V0.3 专业拓扑与可跟做实验版（version `0.3.0`）功能完成，准备提交 Ready PR；位于分支 `feat/netops-v0.3-topology-labs`，基线 `main` 为 `e01ff74`（V0.2 合并 commit `ef7d419`）。head、PR 链接与 CI 结果待回填；**未合并 `main`**。实际测试、截图与缺口见 [docs/DELIVERY-V0.3.md](docs/DELIVERY-V0.3.md)。
 
-历史：V0.1 初始集成 MVP 已交付，业务合并 commit `99966c6`，[main CI #3](https://github.com/nathanxiangang-web/NetOps/actions/runs/46149000425) 成功；V0.1 细节见 [docs/DELIVERY-V0.1.md](docs/DELIVERY-V0.1.md)。
+历史：V0.2 学习体验提升版（version `0.2.0`）已 squash merge 业务 commit `ef7d419`，[main CI #7](https://github.com/nathanxiangang-web/NetOps/actions/runs/46158610841) 五项成功；V0.2 细节见 [docs/DELIVERY-V0.2.md](docs/DELIVERY-V0.2.md)。V0.1 初始集成 MVP 已交付，业务合并 commit `99966c6`，[main CI #3](https://github.com/nathanxiangang-web/NetOps/actions/runs/46149000425) 成功；V0.1 细节见 [docs/DELIVERY-V0.1.md](docs/DELIVERY-V0.1.md)。
 
 本版已实现的核心闭环：
 
 - 学习首页、课程目录、课程工作台，以及开放 L1–L5 主线与继续学习进度卡；
+- 13 套拓扑逐图手工布局：区域包裹节点、边标签避让、节点 + 区域包围盒均 `≤720×580`；
+- 五门精品课 Ping、VLAN/Trunk、静态路由、OSPF、MPLS 统一“图—设备—接口—IP—理论—配置—验证—故障”；
 - 紧凑课程主屏：最大化拓扑、左右栏可收、右侧五页签、完成卡、对象关系卡与方向键切步；
-- 课程步骤高亮、通俗讲解与专业理论双层阅读、外部实验指导、挑战题、挑战回看、复制为个人画布；
+- 课程步骤高亮、通俗讲解与专业理论双层阅读、外部实验指导、挑战题、1–2 步关联回看、复制为个人画布；
+- 进度区分 `visitedStepIds`：浏览全部步骤才显示完成卡，只到末步显示“已到末步”；
 - 自由画布：图标放置、拖动、连线、属性编辑、节点备注、撤销/重做、本地保存与离开保存守卫、JSON 导入导出；
-- 我的记录、深色/浅色主题、全屏看图、移动端拓扑/讲解切换与 2 列主画布。
+- 我的记录、深色/浅色主题、全屏看图、移动端拓扑/讲解切换、平移与“聚焦本步”。
 
 真实边界：课程内容基于本地解析稿的通用知识重新编写，使用独立合成拓扑；实验状态逐课标注，未实机验证的指导不会写成已通过。
 
@@ -26,8 +29,9 @@ V0.2 学习体验提升版（version `0.2.0`）功能完成，[Ready PR #2](http
 
 - **首页**：能力层级说明、继续学习进度卡与开放 L1–L5 阶梯，可直接进入任意已发布课程；支持标题/问题/topicId 搜索。
 - **课程目录**：按 L1–L5 展示 13 门已发布课程与 5 条学习路径，支持 `?level=` 层级筛选、实验状态与关键词筛选。
-- **课程工作台**：紧凑首屏，左侧步骤导航与右侧讲解栏可收起，中间最大化只读拓扑；右侧可切换通俗讲解、专业理论、外部实验、挑战与总结；步骤切换会高亮对应节点与链路；点击节点/连线显示对象关系卡；末步显示完成卡与推荐下一课；支持挑战回看、方向键切步、全屏看图与“复制为我的画布”。
-- **移动端**：390 px 下拓扑/讲解分屏切换，主画布按 2 列紧凑排布，无横向溢出。
+- **课程工作台**：紧凑首屏，左侧步骤导航与右侧讲解栏可收起，中间最大化只读拓扑；右侧可切换通俗讲解、专业理论、外部实验、挑战与总结；步骤切换会高亮对应节点与链路；点击节点/连线显示对象关系卡，完整接口与网段在边备注中；挑战回看只关联 1–2 个相关步骤；末步按已浏览步骤显示完成卡或“已到末步”；支持方向键切步、全屏看图与“复制为我的画布”。
+- **拓扑可读性**：13 套拓扑逐图手工布局，区域包裹节点；主画布工具栏为 0；缩放方向为“+”放大、“−”缩小；近水平短边隐藏短标签，垂直/长边保留。
+- **移动端**：390 px 下拓扑/讲解分屏切换，无横向溢出；复杂拓扑通过平移与“聚焦本步”保持可读，不强行把全部节点塞进一屏。
 
 ### 自由画布
 
@@ -99,8 +103,8 @@ npm run preview -- --port 8080 --strictPort
 | --- | --- |
 | `npm run lint` | ESLint，零警告 |
 | `npm run typecheck` | `vue-tsc --noEmit` 类型检查 |
-| `npm run test` | Vitest 单元测试（5 个文件、57 个用例） |
-| `npm run test:e2e` | Playwright + Chromium 端到端测试（8 个用例） |
+| `npm run test` | Vitest 单元测试（6 个文件、86 个用例） |
+| `npm run test:e2e` | Playwright + Chromium 端到端测试（9 个用例） |
 | `npm run build` | 类型检查并生成 `dist/` |
 | `npm run verify` | 依次执行 lint、typecheck、test、build |
 | `npm run check:boundary` | 公共边界检查：敏感词、私有地址、SVG 危险内容、凭据与参考素材路径 |
@@ -138,23 +142,30 @@ repo/
 
 ## 已知限制
 
-- **课程与拓扑是 13 门、13 套合成拓扑，不是 27 张原图的一一对应**；V0.2 仍是 13 门/13 拓扑，不是 27 图一一对应，只覆盖已提炼的通用知识主题。
-- 实验共 13 门：1 门 OpenSSL 实验实机验证（`l5-signature`，OpenSSL 3.0.13，2026-11-28），12 门为文档指导、未实机验证（其中 11 门为 eNSP/EVE-NG，1 门为 Linux 隔离环境）。
-- 未做 5 人真实用户试学；未做 Firefox/WebKit 全矩阵；E2E 仅 Chromium。
-- 19 个图标的原始许可文本未随附，由项目负责人提供并明确指定用于本项目；2026-11-28 负责人确认普通教学图标许可文本缺失不作 V0.2 阻断，保留现有 19 个图标与 `iconId`，V0.2 未换图；详见 [docs/ASSETS.md](docs/ASSETS.md)。
-- 课程主屏 1440×900 Ping/OSPF zoom 约 114%、MPLS 93%；1280×800 Ping 节点宽 159.16px；全屏看图在 1440×1000 实测 zoom 107%，未实现完整焦点陷阱（Tab 循环未封闭）。
-- 移动端 390×844 已纳入自动 E2E：Ping 主画布 2 列、节点宽 143.75px、无横向溢出，支持拓扑/讲解切换；未做完整移动端编辑。
-- 27 张原图的全部通用知识尚未逐图映射；IPv6/双栈、5G/移动专网为后续扩展，未做 HCIE 覆盖率声明。
+- **课程与拓扑是 13 门、13 套合成拓扑，不是 27 张原图的一一对应**；知识矩阵是聚合覆盖，不是逐图映射，也不声称 HCIE 全覆盖。
+- **其余 8 门未按五门标准完全统一**：`l1-read-topology`、`l2-loop-stp`、`l4-ha-security`、`l5-zero-trust`、`l5-cloud-desktop`、`l5-observability`、`l5-data-continuity`、`l5-signature` 仍存在示意地址与实验地址并存，页面已加“机制示意、实验地址以列表为准”的说明。
+- **VLAN 1280 节点偏窄**：1280×800 下 VLAN 节点宽 107.9px，是五门主课中最窄；可读但仍有优化空间。
+- **移动端需要平移/聚焦**：390px 下复杂拓扑不强行塞进一屏，需平移或点击“聚焦本步”；未做完整移动端编辑。
+- **水平短边标签隐藏**：近水平短边不显示标签，完整接口/网段需点击边查看。
+- **E2E 仅 Chromium**：未覆盖 Firefox/WebKit；未做 5 人真实试学，无学习效果数据。
+- **实验状态**：12 门 `guide-only` + 1 门 `verified`；唯一 `verified` 为 `l5-signature` 的 OpenSSL 3.0.13 隔离记录（2026-11-28），V0.3 未运行 eNSP/EVE-NG，未新增实机验证。
+- **图标许可文本未随附**：19 个图标与 `iconId` 未更换，V0.3 不因普通教学图标许可文本返工；授权状态按 [docs/ASSETS.md](docs/ASSETS.md) 记录。
+- **V0.3 尚未合并**：head、PR 与 CI 以提交后实际结果为准，本文不预填“已通过”。
 
 ## 文档入口
 
 - [docs/ASSETS.md](docs/ASSETS.md)：图标来源、授权状态与替换流程
 - [docs/CONTENT-MAP.md](docs/CONTENT-MAP.md)：课程地图、主题覆盖与内容缺口
-- [docs/CONTENT-REVIEW-V0.2.md](docs/CONTENT-REVIEW-V0.2.md)：V0.2 的 13 门课程校订记录
-- [docs/DELIVERY-V0.2.md](docs/DELIVERY-V0.2.md)：V0.2 交付、测试、截图与回退
+- [docs/CONTENT-REVIEW-V0.3.md](docs/CONTENT-REVIEW-V0.3.md)：V0.3 五门统一、13 套布局、8 门差异、26 挑战统计与进度语义
+- [docs/DELIVERY-V0.3.md](docs/DELIVERY-V0.3.md)：V0.3 交付、测试、截图、实机状态与回退
+- [docs/KNOWLEDGE-MATRIX-V0.3.md](docs/KNOWLEDGE-MATRIX-V0.3.md)：27 份解析聚合覆盖与下一轮候选
+- [docs/CONTENT-REVIEW-V0.2.md](docs/CONTENT-REVIEW-V0.2.md)：V0.2 的 13 门课程校订记录（历史）
+- [docs/DELIVERY-V0.2.md](docs/DELIVERY-V0.2.md)：V0.2 交付、测试、截图与回退（历史）
 - [docs/DELIVERY-V0.1.md](docs/DELIVERY-V0.1.md)：V0.1 交付、测试、部署与回退（历史）
 - [docs/lab-results/signature-openssl-3.0.13.txt](docs/lab-results/signature-openssl-3.0.13.txt)：数字签名实验真实记录
 - [蓝图.md](蓝图.md)：V0.1 实施范围
 - [AGENTS.md](AGENTS.md)：协作约定
-- [docs/PROJECT-STATE.md](docs/PROJECT-STATE.md)：项目进度唯一状态源- [PR #2](https://github.com/nathanxiangang-web/NetOps/pull/2)：V0.2 Ready PR（OPEN、MERGEABLE、未合并）
-- [CI run 46152535360](https://github.com/nathanxiangang-web/NetOps/actions/runs/46152535360)：quality/test/browser/safety/netops-gate 全 success
+- [docs/PROJECT-STATE.md](docs/PROJECT-STATE.md)：项目进度唯一状态源
+- [PR #2](https://github.com/nathanxiangang-web/NetOps/pull/2)：V0.2 Ready PR（历史，已合并）
+- [CI run 46152535360](https://github.com/nathanxiangang-web/NetOps/actions/runs/46152535360)：V0.2 PR CI（历史）
+- V0.3 PR/CI：`[提交后填写]`、`[PR 后填写]`

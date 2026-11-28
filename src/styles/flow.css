@@ -55,7 +55,7 @@
 }
 
 .netops-flow-canvas .vue-flow__node.is-dimmed {
-  opacity: 0.32;
+  opacity: 0.58;
 }
 
 .netops-flow-canvas .vue-flow__node.netops-zone-wrapper,
@@ -92,7 +92,7 @@
 }
 
 .netops-flow-canvas .netops-edge.is-dimmed {
-  opacity: 0.32;
+  opacity: 0.45;
 }
 
 .netops-flow-canvas .netops-edge .vue-flow__edge-interaction {
@@ -103,7 +103,7 @@
 .netops-flow-canvas .vue-flow__edge-text {
   fill: var(--text);
   font-family: var(--font-sans);
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 650;
   paint-order: stroke;
 }
@@ -184,6 +184,11 @@
   font-size: 12px;
   font-weight: 700;
   text-align: center;
+}
+
+.course-lightbox .netops-flow-toolbar {
+  bottom: 104px;
+  z-index: 8;
 }
 
 .netops-flow-empty {
