@@ -4,9 +4,9 @@
 - 日期：2026-11-28
 - 基线 `main`：`d35b8aa`（V0.1 业务合并 commit `99966c6`，main CI #3 成功）
 - 功能分支：`feat/netops-v0.2-learning-experience`
-- 功能提交 head SHA：`[提交后填写]`
-- PR 链接：`[提交后填写]`
-- CI run：`[尚未运行，PR 后填写]`
+- 功能提交 head SHA：`cc5bd3f`
+- PR 链接：[#2](https://github.com/nathanxiangang-web/NetOps/pull/2)（OPEN、非 Draft、MERGEABLE、未合并）
+- CI run：[46152535360](https://github.com/nathanxiangang-web/NetOps/actions/runs/46152535360)
 - 合并状态：未合并 `main`
 
 ## 目标与完成范围
@@ -125,7 +125,21 @@ Tests       57 passed (57)
 - Playwright Chromium：8 个用例通过（原 6 条更新 + 新增“课程完成与移动端学习” + 新增“快速离开前保存”）。
 - 13 门课程 1280×800 人工遍历：13/13 正常，6 步/课、拓扑节点 >0、console error 0。
 - 边界扫描：敏感词、私有 IP、SVG 危险内容、凭据、禁止路径 5 类均为 0。
+- PR CI：quality/test/browser/safety/netops-gate 全 success（run 46152535360）。
 - 8080 本地 preview 服务运行中，HTTP 200；非公网部署。
+
+## 可复核链接
+
+| 项目 | 链接/位置 |
+| --- | --- |
+| PR | [PR #2](https://github.com/nathanxiangang-web/NetOps/pull/2)：OPEN、非 Draft、MERGEABLE、未合并 |
+| CI | [run 46152535360](https://github.com/nathanxiangang-web/NetOps/actions/runs/46152535360)：quality/test/browser/safety/netops-gate 全 success |
+| 8080 预览 | [http://127.0.0.1:8080/](http://127.0.0.1:8080/)（本机 `vite preview`，HTTP 200，非公网部署） |
+| 截图目录 | [docs/v0.2/before/](v0.2/before/) 5 张、[docs/v0.2/after/](v0.2/after/) 16 张，共 21 张 |
+| 内容校订 | [docs/CONTENT-REVIEW-V0.2.md](CONTENT-REVIEW-V0.2.md)：13 门课程逐门校订记录 |
+| 实验记录 | [docs/lab-results/signature-openssl-3.0.13.txt](lab-results/signature-openssl-3.0.13.txt)：数字签名实验真实记录 |
+
+以上 head、checks 与合并状态均为回填时事实；docs 回填提交之后的最新 head 与 checks 以 [PR 页面](https://github.com/nathanxiangang-web/NetOps/pull/2) 为准。
 
 ## 已知缺口与下一版
 

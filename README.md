@@ -6,7 +6,7 @@ NetOps 是中文优先的网络拓扑学习与个人知识整理网站：用独�
 
 ## 当前状态
 
-V0.2 学习体验提升版（version `0.2.0`）已功能完成，准备创建 Ready PR；位于分支 `feat/netops-v0.2-learning-experience`，基线 `main` 为 `d35b8aa`（V0.1 业务合并 commit `99966c6`）。本版尚未提交 PR、尚未运行 PR CI，**未合并 `main`**；head、PR 与 CI 链接以提交后页面为准。实际测试、截图与缺口见 [docs/DELIVERY-V0.2.md](docs/DELIVERY-V0.2.md)。
+V0.2 学习体验提升版（version `0.2.0`）功能完成，[Ready PR #2](https://github.com/nathanxiangang-web/NetOps/pull/2) 已创建（OPEN、非 Draft、MERGEABLE），功能提交 `cc5bd3f`；位于分支 `feat/netops-v0.2-learning-experience`，基线 `main` 为 `d35b8aa`（V0.1 业务合并 commit `99966c6`）。PR CI 全通过（[run 46152535360](https://github.com/nathanxiangang-web/NetOps/actions/runs/46152535360)：quality/test/browser/safety/netops-gate 全 success）；**未合并 `main`**。docs 回填提交之后的最新 head 与 checks 以 PR 页面为准。实际测试、截图与缺口见 [docs/DELIVERY-V0.2.md](docs/DELIVERY-V0.2.md)。
 
 历史：V0.1 初始集成 MVP 已交付，业务合并 commit `99966c6`，[main CI #3](https://github.com/nathanxiangang-web/NetOps/actions/runs/46149000425) 成功；V0.1 细节见 [docs/DELIVERY-V0.1.md](docs/DELIVERY-V0.1.md)。
 
@@ -138,7 +138,7 @@ repo/
 
 ## 已知限制
 
-- **课程与拓扑是 13 门、13 套合成拓扑，不是 27 张原图的一一对应**；V0.1 只覆盖已提炼的通用知识主题。
+- **课程与拓扑是 13 门、13 套合成拓扑，不是 27 张原图的一一对应**；V0.2 仍是 13 门/13 拓扑，不是 27 图一一对应，只覆盖已提炼的通用知识主题。
 - 实验共 13 门：1 门 OpenSSL 实验实机验证（`l5-signature`，OpenSSL 3.0.13，2026-11-28），12 门为文档指导、未实机验证（其中 11 门为 eNSP/EVE-NG，1 门为 Linux 隔离环境）。
 - 未做 5 人真实用户试学；未做 Firefox/WebKit 全矩阵；E2E 仅 Chromium。
 - 19 个图标的原始许可文本未随附，由项目负责人提供并明确指定用于本项目；2026-11-28 负责人确认普通教学图标许可文本缺失不作 V0.2 阻断，保留现有 19 个图标与 `iconId`，V0.2 未换图；详见 [docs/ASSETS.md](docs/ASSETS.md)。
@@ -156,4 +156,5 @@ repo/
 - [docs/lab-results/signature-openssl-3.0.13.txt](docs/lab-results/signature-openssl-3.0.13.txt)：数字签名实验真实记录
 - [蓝图.md](蓝图.md)：V0.1 实施范围
 - [AGENTS.md](AGENTS.md)：协作约定
-- [docs/PROJECT-STATE.md](docs/PROJECT-STATE.md)：项目进度唯一状态源
+- [docs/PROJECT-STATE.md](docs/PROJECT-STATE.md)：项目进度唯一状态源- [PR #2](https://github.com/nathanxiangang-web/NetOps/pull/2)：V0.2 Ready PR（OPEN、MERGEABLE、未合并）
+- [CI run 46152535360](https://github.com/nathanxiangang-web/NetOps/actions/runs/46152535360)：quality/test/browser/safety/netops-gate 全 success
