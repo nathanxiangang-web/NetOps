@@ -6,7 +6,7 @@ NetOps 是中文优先的网络拓扑学习与个人知识整理网站：用独�
 
 ## 当前状态
 
-V0.3 专业拓扑与可跟做实验版（version `0.3.0`）功能完成，准备提交 Ready PR；位于分支 `feat/netops-v0.3-topology-labs`，基线 `main` 为 `e01ff74`（V0.2 合并 commit `ef7d419`）。head、PR 链接与 CI 结果待回填；**未合并 `main`**。实际测试、截图与缺口见 [docs/DELIVERY-V0.3.md](docs/DELIVERY-V0.3.md)。
+V0.3 专业拓扑与可跟做实验版（version `0.3.0`）功能完成，Ready [PR #3](https://github.com/nathanxiangang-web/NetOps/pull/3) 已创建（OPEN、非 Draft、MERGEABLE）；功能提交 [`fc6c61a`](https://github.com/nathanxiangang-web/NetOps/commit/fc6c61a95ab361b3fc8b84a7df078f9e36d5c9f5)，位于分支 `feat/netops-v0.3-topology-labs`，基线 `main` 为 `e01ff74`（V0.2 合并 commit `ef7d419`）。PR CI [run 46165504201](https://github.com/nathanxiangang-web/NetOps/actions/runs/46165504201) 的 quality/test/browser/safety/netops-gate 全部 success；**未合并 `main`**。docs 回填后有一次 docs-only 提交，最新 head 与 checks 以 [PR #3](https://github.com/nathanxiangang-web/NetOps/pull/3) 页面为准。实际测试、截图与缺口见 [docs/DELIVERY-V0.3.md](docs/DELIVERY-V0.3.md)。
 
 历史：V0.2 学习体验提升版（version `0.2.0`）已 squash merge 业务 commit `ef7d419`，[main CI #7](https://github.com/nathanxiangang-web/NetOps/actions/runs/46158610841) 五项成功；V0.2 细节见 [docs/DELIVERY-V0.2.md](docs/DELIVERY-V0.2.md)。V0.1 初始集成 MVP 已交付，业务合并 commit `99966c6`，[main CI #3](https://github.com/nathanxiangang-web/NetOps/actions/runs/46149000425) 成功；V0.1 细节见 [docs/DELIVERY-V0.1.md](docs/DELIVERY-V0.1.md)。
 
@@ -150,7 +150,7 @@ repo/
 - **E2E 仅 Chromium**：未覆盖 Firefox/WebKit；未做 5 人真实试学，无学习效果数据。
 - **实验状态**：12 门 `guide-only` + 1 门 `verified`；唯一 `verified` 为 `l5-signature` 的 OpenSSL 3.0.13 隔离记录（2026-11-28），V0.3 未运行 eNSP/EVE-NG，未新增实机验证。
 - **图标许可文本未随附**：19 个图标与 `iconId` 未更换，V0.3 不因普通教学图标许可文本返工；授权状态按 [docs/ASSETS.md](docs/ASSETS.md) 记录。
-- **V0.3 尚未合并**：head、PR 与 CI 以提交后实际结果为准，本文不预填“已通过”。
+- **V0.3 未合并 `main`**：功能提交 `fc6c61a`，PR #3 为 OPEN、非 Draft、MERGEABLE；docs 回填后最新 head 与 checks 以 PR 页面为准。
 
 ## 文档入口
 
@@ -166,6 +166,7 @@ repo/
 - [蓝图.md](蓝图.md)：V0.1 实施范围
 - [AGENTS.md](AGENTS.md)：协作约定
 - [docs/PROJECT-STATE.md](docs/PROJECT-STATE.md)：项目进度唯一状态源
+- [PR #3](https://github.com/nathanxiangang-web/NetOps/pull/3)：V0.3 Ready PR（OPEN、非 Draft、MERGEABLE，未合并）
+- [CI run 46165504201](https://github.com/nathanxiangang-web/NetOps/actions/runs/46165504201)：V0.3 PR CI（quality/test/browser/safety/netops-gate 全 success）
 - [PR #2](https://github.com/nathanxiangang-web/NetOps/pull/2)：V0.2 Ready PR（历史，已合并）
 - [CI run 46152535360](https://github.com/nathanxiangang-web/NetOps/actions/runs/46152535360)：V0.2 PR CI（历史）
-- V0.3 PR/CI：`[提交后填写]`、`[PR 后填写]`

@@ -4,9 +4,9 @@
 - 日期：2026-11-29
 - 基线 `main`：`e01ff74`（V0.2 合并 commit `ef7d419`）
 - 功能分支：`feat/netops-v0.3-topology-labs`
-- 功能提交 head SHA：`[提交后填写]`
-- PR 链接：`[提交后填写]`
-- CI run：`[PR 后填写]`
+- 功能提交 head SHA：`fc6c61a95ab361b3fc8b84a7df078f9e36d5c9f5`
+- PR 链接：[#3](https://github.com/nathanxiangang-web/NetOps/pull/3)（OPEN、非 Draft、MERGEABLE）
+- CI run：[46165504201](https://github.com/nathanxiangang-web/NetOps/actions/runs/46165504201)
 - 合并状态：未合并 `main`
 
 ## 1. 目标与完成范围
@@ -104,6 +104,7 @@ npm run test -- --reporter=dot
 
 其他已验证事实：
 
+- PR CI：[run 46165504201](https://github.com/nathanxiangang-web/NetOps/actions/runs/46165504201) 的 quality/test/browser/safety/netops-gate 全部 success。
 - 9 个 Chromium E2E 用例通过（Playwright 1.65.1）。
 - 13/13 课程可访问；五门共 30 个步骤逐一点击；console error 0。
 - 完整路径实测通过：课程 → 外部实验 → 挑战 → 复制为我的画布 → 新增节点 → 保存 → 重新加载，7 个节点仍在。
@@ -111,6 +112,7 @@ npm run test -- --reporter=dot
 - 缩放方向实测：1440 Ping 节点宽 140 → 168 → 140px。
 - V0.3 可读性测试：在 1440×900 与 1280×800 下扫描 Ping/VLAN/OSPF/MPLS 共 28 个可见边标签，节点/标签遮挡 0。
 - 边界扫描：敏感词、私有 IP、SVG、凭据、禁止路径 5 类均为 0。
+- docs 回填后复跑 `npm run check:boundary`：`[PASS] 已扫描 181 个文件（来源：git）`，5 类均 0 项。与交付时记录的 183（来源 `git+filesystem`）相差 2，原因是脚本取 `git ls-files` 与工作区遍历的并集，交付时另有 2 个未入库文件落在非忽略目录；`fc6c61a` 实际跟踪 181 个文件，本次回填工作区只剩这些已跟踪文件。
 
 未执行项：未运行 eNSP，未运行 EVE-NG，未新增实机验证，未做 Firefox/WebKit，未做 5 人试学。以上均不写成已通过。
 
@@ -183,11 +185,11 @@ npm run test -- --reporter=dot
 | 项目 | 链接/位置 |
 | --- | --- |
 | 本地预览 | [http://127.0.0.1:8080/](http://127.0.0.1:8080/)（需本地 `npm run preview -- --port 8080 --strictPort` 启动，非公网部署） |
-| PR | `[提交后填写]` |
-| CI | `[PR 后填写]` |
+| PR | [#3](https://github.com/nathanxiangang-web/NetOps/pull/3)（OPEN、非 Draft、MERGEABLE，未合并） |
+| CI | [run 46165504201](https://github.com/nathanxiangang-web/NetOps/actions/runs/46165504201)（quality/test/browser/safety/netops-gate 全 success） |
 | 截图目录 | [docs/v0.3/before/](v0.3/before/) 12 张、[docs/v0.3/after/](v0.3/after/) 17 张、[docs/v0.3/after/all/](v0.3/after/all/) 13 张 |
 | 内容校订 | [docs/CONTENT-REVIEW-V0.3.md](CONTENT-REVIEW-V0.3.md)：五门统一、13 套布局、8 门差异、26 挑战统计 |
 | 知识矩阵 | [docs/KNOWLEDGE-MATRIX-V0.3.md](KNOWLEDGE-MATRIX-V0.3.md)：27 份解析聚合覆盖与 12 个候选 |
 | 实验记录 | [docs/lab-results/signature-openssl-3.0.13.txt](lab-results/signature-openssl-3.0.13.txt)：既有数字签名实验真实记录 |
 
-head、PR 与 CI 均为待回填占位；回填时只写实际结果，不预填“已通过”或“已合并”。
+本报告回填时功能提交 head 为 `fc6c61a95ab361b3fc8b84a7df078f9e36d5c9f5`；该提交的 PR CI [run 46165504201](https://github.com/nathanxiangang-web/NetOps/actions/runs/46165504201) 五个 job 全部 success，PR [#3](https://github.com/nathanxiangang-web/NetOps/pull/3) 保持 OPEN、非 Draft、MERGEABLE，未合并 `main`。docs-only 回填提交之后，最新 head 与 checks 以 [PR #3](https://github.com/nathanxiangang-web/NetOps/pull/3) 页面为准。
