@@ -516,6 +516,51 @@ test('MPLS P1 回归：实验含 /25、.200、PE-1 G0/0/1 与 RT 65000:2，挑�
   expect(external, `页面不应访问外部网络：${external.join(', ')}`).toEqual([])
 })
 
+test('V0.4 企业路径与新课程', async ({ page }) => {
+  const external = trackExternalRequests(page)
+  await page.setViewportSize({ width: 1440, height: 900 })
+
+  await page.goto('/#/courses')
+  await expect(page.locator('.course-card')).toHaveCount(16)
+
+  await page.goto('/')
+  await expect(page.locator('body')).toContainText('企业实战：选路、双出口与边界')
+
+  await page.goto('/#/learn/l3-bgp-basics')
+  await expect(page.locator('h1.course-title')).toContainText('BGP')
+  await expect(page.locator('.workbench-nav .nav-button')).toHaveCount(6)
+  await page.getByRole('tab', { name: '外部实验' }).click()
+  const bgpDetail = page.locator('.detail-panel')
+  await expect(bgpDetail).toContainText('AS 65010')
+  await expect(bgpDetail).toContainText('route-policy')
+  await expect(bgpDetail).toContainText('display bgp peer')
+
+  await page.getByRole('tab', { name: '挑战' }).click()
+  const bgpChallenges = page.locator('.challenge-card')
+  await expect(bgpChallenges).toHaveCount(2)
+  await expect(bgpChallenges.first().locator('.challenge-option').first()).toBeVisible()
+  await expect(bgpChallenges.nth(1).locator('.challenge-kind')).toContainText('开放题')
+  await expect(bgpChallenges.nth(1).locator('.challenge-option')).toHaveCount(0)
+
+  const newCourses = [
+    { id: 'l4-wan-dual-uplink', keyword: '备链路' },
+    { id: 'l4-ha-security', keyword: '主设备' },
+    { id: 'l4-firewall-acl', keyword: 'permit' },
+  ] as const
+  for (const course of newCourses) {
+    await page.goto(`/#/learn/${course.id}`)
+    await expect(page.locator('h1.course-title')).toContainText(course.keyword)
+    await page.getByRole('tab', { name: '外部实验' }).click()
+    await expect(page.locator('.detail-panel')).toBeVisible()
+    await expect(page.getByRole('tab', { name: '外部实验' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    )
+  }
+
+  expect(external, `页面不应访问外部网络：${external.join(', ')}`).toEqual([])
+})
+
 test('首页新会话默认深色主题（1440x1000）', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 })
   await page.goto('/')
