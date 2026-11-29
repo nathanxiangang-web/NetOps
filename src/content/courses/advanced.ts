@@ -168,6 +168,7 @@ steps: [
         'CE-A LAN 为 192.0.2.10/24，CE-C LAN 为 192.0.2.20/24，二者同前缀但属于不同 VRF；CE-A 的 192.0.2.0/24 是直连，不能用 CE-A ping 192.0.2.20 证明隔离。',
         'CE-B LAN 使用 198.51.100.0/25，CE-B 地址 198.51.100.10/25；CE-C 另配 Loopback0 198.51.100.200/32，作为 VPN-B 专用且与 VPN-A 的 198.51.100.0/25 不重叠的探测前缀。',
         '同 VPN 正例使用 CE-A ping -a 192.0.2.10 198.51.100.10；跨 VPN 反例使用 CE-A ping -a 192.0.2.10 198.51.100.200，失败只作辅助，控制面证据看 PE-1/PE-2 的 VRF 表与 VPNv4 属性。',
+        '既有 MPLS 前置条件：CE-A/B/C 各站点 LAN 必须分别接独立终端或交换机，不能把多个站点混接在同一广播域；先确认各 LAN 接口物理/协议 Up、直连网段与源地址正确、回程存在，再执行 Ping；若改用 LoopBack 等价验证，必须保持地址、配置与图一致。',
       ],
       addressing: [
         'CE-A · G0/0/1 · 203.0.113.25/30 · 接 PE-1 G0/0/0（VPN-A）',
@@ -625,10 +626,13 @@ display mpls lsp`,
     level: 'L4',
     minutes: 55,
     goals: [
-      '说明 VRRP 虚拟网关在双机切换中的作用与局限。',
-      '区分控制面邻居、数据面会话与业务状态三类可用性证据。',
-      '解释主备设备都健康时仍可能存在单点。',
-      '设计一次可复现的切换实验并给出恢复判据。',
+      '用 ext-pc 203.0.113.3/29 → app-srv 192.0.2.20/24 的跨网段请求证明流量经过当前 Master 与 VIP 回程，用 adm-pc .40 → app .20 的同网段对照说明该流量不经过 VIP。',
+      '说明 VRRP 只迁移虚拟 IP 与虚拟 MAC，不迁移上游静态回程，也不迁移状态化会话。',
+      '把故障 A（内口 G0/0/0 shutdown）与故障 B（外口 G0/0/1 shutdown 触发 track）分开执行，并解释顺序不可颠倒的原因。',
+      '说明上游静态回程 203.0.113.1/203.0.113.2 不会自动跟随 VRRP，故障时必须手工删除 .1 让 .2 生效，恢复时再手工加回 .1，并检查正反路径。',
+      '说明 track 只反映本设备接口状态，不检测上游路由器转发故障；上游整机故障时 track 不触发。',
+      '区分 VRRP、上游回程与状态化会话同步；纯 AR 无状态转发，不能把旧 TCP 断开直接归因于“VRRP 未同步”。',
+      '用控制面、数据面、业务面三层证据验证切换与恢复，不把 VRRP 状态或 ping VIP 成功当作业务恢复。',
     ],
     prerequisites: ['l2-loop-stp', 'l3-static-return'],
     topicIds: ['vrrp', 'ha', 'firewall', 'routing'],
@@ -636,62 +640,62 @@ display mpls lsp`,
     steps: [
       {
         id: 'ha-step-vrrp',
-        title: 'VRRP 只解决虚拟网关',
-        plainText: '两台防火墙共用一个虚拟网关地址 192.0.2.254。主机只把网关指向这个虚拟地址，主设备故障时由备设备接管。',
-        professionalText: 'VRRP 通过优先级与抢占决定 Master，虚拟 IP 与虚拟 MAC 随 Master 漂移。它保护的是网关这一跳，不保护穿越设备的既有会话。',
-        focusNodeIds: ['fw-a', 'fw-b', 'vrrp-gw'],
-        focusEdgeIds: ['ha-fwa-vrrp', 'ha-fwb-vrrp'],
-        evidenceText: '在主机上查看 ARP 表中的网关 MAC，切换前后确认虚拟 MAC 是否漂移。',
-        directionHints: ['先看虚拟地址归属', '再看虚拟 MAC 归属'],
+        title: 'VRRP 只移动虚拟网关',
+        plainText: '内网主机只有一个默认网关 192.0.2.254。它不属于 fw-a 或 fw-b 的物理接口，而是 VRRP vrid 10 的虚拟 IP；虚拟 MAC 00-00-5E-00-01-0A 由当前 Master 持有并响应 ARP。fw-a 内口 192.0.2.1/24、优先级 120，fw-b 内口 192.0.2.2/24、优先级 100。注意：adm-pc .40 访问 app-srv .20 是同网段，包在 core-sw 与内网 S5700 的二层域内转发，根本不经过 .254，因此同网段 ping 不能证明 VRRP 网关路径。',
+        professionalText: 'VRRP 把一组路由器抽象成一个虚拟路由器：Master 持有虚拟 IP 并代理 ARP，Backup 监听通告。虚拟 MAC 固定为 00-00-5E-00-01-{VRID}，本课 VRID 10 即 00-00-5E-00-01-0A。本实验真正覆盖 VIP 的是跨网段路径：ext-pc 203.0.113.3/29 的目的 192.0.2.20/24 不同网段，ext-pc 先把包交给默认网关 203.0.113.6；upstream 按静态回程 192.0.2.0/24 via 203.0.113.1（或故障时 .2）送到当前 Master 的外口，Master 再从内口转给 app-srv。回程 app-srv 的默认网关是 VIP 192.0.2.254，包先到当前 Master，再由外口交给 upstream，最后回到 ext-pc。只有这条跨网段路径同时依赖当前 Master 的上行接口与 VIP 回程；adm-pc .40 → app .20 仅作为不受网关切换影响的二层对照。',
+        focusNodeIds: ['ext-pc', 'fw-a', 'fw-b', 'vrrp-gw', 'core-sw', 'app-srv', 'adm-pc'],
+        focusEdgeIds: ['ha-inet-ext', 'ha-inet-fwa', 'ha-inet-fwb', 'ha-fwa-vrrp', 'ha-fwb-vrrp', 'ha-vrrp-core', 'ha-core-app', 'ha-core-adm'],
+        evidenceText: 'display vrrp 看 State、Virtual IP 与 Master IP；display arp 看 192.0.2.254 对应 00-00-5e-00-01-0a；ext-pc 上 ping 与 traceroute 192.0.2.20 看跨网段路径；adm-pc 上 ping 192.0.2.20 作为同网段对照。',
+        directionHints: ['先用跨网段请求覆盖 VIP', '再用同网段对照排除网关', '最后核对虚拟 MAC 归属'],
       },
       {
         id: 'ha-step-preempt',
-        title: '主备与抢占',
-        plainText: '优先级高的设备成为 Master。抢占开启时，原主设备恢复后会抢回虚拟网关，这可能带来第二次切换。',
-        professionalText: '抢占延迟用于等待路由收敛和会话同步完成。没有延迟的抢占可能在主设备刚恢复、状态尚未同步时就把流量切回，造成短暂中断。',
-        focusNodeIds: ['fw-a', 'fw-b'],
-        focusEdgeIds: ['ha-fwa-vrrp', 'ha-fwb-vrrp'],
-        evidenceText: '记录主设备恢复后虚拟网关归属变化的时间点，与业务恢复时间对照。',
-        directionHints: ['观察抢占是否发生', '观察抢占与业务恢复的先后'],
+        title: '两个故障必须分开做',
+        plainText: '故障 A 只 shutdown fw-a 的内口 G0/0/0，让 fw-b 接管内网 Master；恢复时必须先 undo shutdown，等 fw-a 在 30 秒抢占延迟后回到 Master，再恢复上游 .1 回程。故障 B 必须在故障 A 完全恢复、并且已确认 fw-a 为 Master 之后才做：shutdown fw-a 的外口 G0/0/1，track 把优先级从 120 降到 90，fw-b 以 100 在自身 30 秒抢占延迟后接管。内口仍 down 时验证 track，故障原因会混在一起，结论无效。',
+        professionalText: 'vrrp vrid 10 priority 120 与 preempt-mode timer delay 30 共同决定归属。故障 A 中 fw-a 内口 Down 后无法正常发送 VRRP 通告，fw-b 在 Master_Down_Interval 后成为 Master；fw-a 内口恢复后以 120 高于 100，Backup 状态要等 30 秒抢占延迟才抢回。故障 B 中 fw-a 外口 Down，track interface GigabitEthernet0/0/1 reduced 30 把通告优先级降到 90；fw-b 看到更低优先级后，在自身 preempt delay 30 秒后抢占。顺序纪律：A 的内口故障会同时影响 VRRP 参与与内网转发，B 的外口故障只影响上行与 track，两者叠加时无法判断是接口、track 还是上游回程造成失败，所以 A 完全恢复并确认 fw-a Master 后才能做 B。',
+        focusNodeIds: ['fw-a', 'fw-b', 'internet', 'ext-pc'],
+        focusEdgeIds: ['ha-inet-fwa', 'ha-inet-fwb', 'ha-inet-ext', 'ha-fwa-vrrp', 'ha-fwb-vrrp'],
+        evidenceText: 'display vrrp verbose 看 Priority、Preempt、Track 与 State；display interface brief 看 G0/0/0、G0/0/1 状态；每次故障只改一个接口，恢复并确认 fw-a Master 后再进入下一个故障。',
+        directionHints: ['先做内口故障 A', 'A 恢复并确认 Master', '再做外口 track 故障 B'],
       },
       {
         id: 'ha-step-session',
-        title: '会话同步决定连接是否延续',
-        plainText: '防火墙会记录每条连接的源、目的、端口与状态。备设备若没有这些状态，接管后会把已有连接当成新连接或直接丢弃。',
-        professionalText: '状态化设备的热备需要同步会话表、NAT 映射与必要的应用层状态。会话同步通道本身也是一条需要保护的链路。',
-        focusNodeIds: ['fw-a', 'fw-b', 'core-sw'],
-        focusEdgeIds: ['ha-fwa-vrrp', 'ha-fwb-vrrp', 'ha-vrrp-core'],
-        evidenceText: '切换前后对比两台设备的会话表条目数量与关键五元组是否一致。',
-        directionHints: ['先看会话表是否同步', '再看 NAT 映射是否保留'],
+        title: 'VRRP、上游回程、会话三者分清',
+        plainText: 'VRRP 只移动 VIP 与虚拟 MAC；上游回程决定外部流量从哪台设备进入；状态化会话决定已有连接能否延续。本课用的 AR 是无状态转发，切换后旧 TCP 可能经过重传继续，也可能因路径或策略变化失败，因此不能因为 AR 上旧连接断了就写“VRRP 未同步 TCP”。真正的状态化会话保持需要独立平台，本课 guide-only。',
+        professionalText: '状态化设备的热备通过独立心跳或同步通道复制会话表、NAT 映射与必要的应用层状态，并与 VRRP 解耦：VRRP 决定虚拟网关归属，同步决定已有连接能否延续。AR 路由器没有会话表，转发逐包进行；路径切换不会让 AR 主动清除连接，旧 TCP 是否存活取决于端点重传、路径可达性与策略。把“AR 上旧连接断开”归因于 VRRP 未同步是错误因果。EVE-NG 中合法安全设备镜像可以另做状态化实验，本课不伪造 hrp 命令或会话表。',
+        focusNodeIds: ['fw-a', 'fw-b', 'vrrp-gw', 'core-sw'],
+        focusEdgeIds: ['ha-session-sync', 'ha-fwa-vrrp', 'ha-fwb-vrrp'],
+        evidenceText: '在纯 AR 环境只记录“无状态化会话同步能力”；平台支持时对比切换前后 display session table 的五元组数量与关键连接。AR 上用 ping、TCP 重建时间与路径证据说明边界，不把 ping 成功当作会话保留。',
+        directionHints: ['先分清三套机制', '再看 AR 无状态', '最后看状态化平台'],
       },
       {
         id: 'ha-step-zone',
-        title: '安全域与回程',
-        plainText: '流量从外部进入某安全域，回程必须命中允许它返回的策略。切换后若安全域绑定或策略顺序变化，回程会被丢弃。',
-        professionalText: '安全域把接口分组，策略在域间生效。主备设备的接口到安全域映射、策略顺序与路由必须一致。非对称路径会让回程落到另一台设备，若状态未同步就会被拒绝。',
+        title: '安全域与回程方向',
+        plainText: '把接口放进安全域后，策略在域间匹配。切换前后 fw-a 与 fw-b 的接口到域映射、策略顺序必须一致；回程必须命中允许它返回的会话或策略。本实验不在 AR 上伪造状态化域间策略，只用 ACL 概念说明方向；真正的状态化安全域需要防火墙平台。上游回程决定外部请求进入哪台设备，VRRP 不会替你改这条回程。',
+        professionalText: '安全域（如 Untrust/Trust）把接口分组，域间策略按源域、目的域、地址与服务匹配。状态化防火墙依赖会话表放行回程；非对称路径使请求与回程落在不同设备时，未同步的一侧看不到会话，表现为“去程到达、回程丢失”。主备设备的域绑定、策略顺序、NAT 与路由要作为同一份配置基线核对；双主时两台设备同时响应虚拟 MAC，会造成 ARP 抖动与会话分裂。纯 AR 不维护会话，ACL 逐包匹配，因此 AR 上“通”不能证明状态化防火墙也会放行回程。',
         focusNodeIds: ['internet', 'fw-a', 'fw-b', 'core-sw'],
         focusEdgeIds: ['ha-inet-fwa', 'ha-inet-fwb', 'ha-vrrp-core'],
-        evidenceText: '切换后分别查看两台设备的域间策略命中计数与丢包计数。',
-        directionHints: ['确认接口到安全域映射一致', '确认回程路径经过同一台设备'],
+        evidenceText: '切换后分别查看两台设备的策略/ACL 命中与丢包计数，确认回程经过当前 Master；出现非对称时用路由表、ARP 与接口计数定位。状态化平台另看会话表。',
+        directionHints: ['先确认域绑定一致', '再看策略顺序', '最后看回程设备'],
       },
       {
         id: 'ha-step-neighbor',
-        title: '路由邻居与链路状态',
-        plainText: 'VRRP 切换只改变网关归属，不会自动让路由协议邻居立刻收敛。上行或下行邻居若仍指向旧设备，流量会走错方向。',
-        professionalText: '双机设备通常分别与上下行建立路由邻居，并通过联动或路由度量影响选路。切换后要确认邻居重建、路由更新与转发路径一致。',
-        focusNodeIds: ['fw-a', 'fw-b', 'core-sw', 'internet'],
-        focusEdgeIds: ['ha-inet-fwa', 'ha-inet-fwb', 'ha-vrrp-core'],
-        evidenceText: '切换后查看路由邻居状态与路由表下一跳，确认流量没有仍指向故障设备。',
-        directionHints: ['上行邻居单独看', '下行邻居单独看'],
+        title: '上游静态回程不会自动跟随',
+        plainText: 'upstream 的静态回程初始是 192.0.2.0/24 via 203.0.113.1 主、via 203.0.113.2 preference 70 备。上游共享 L2 上的静态 .1/.2 优先级不会因为 fw-a 端口 Down 自动撤回 .1，表现就是跨网段仍然失败；必须手工删除 .1 的路由让 .2 生效，恢复时手工加回 .1。不能写 via 192.0.2.254 当成功基线：没有到 192.0.2.0/24 的可递归路径时，VRP 不会安装这条静态路由，外部方向仍然断。切换后要同时看正反方向与路由下一跳。',
+        professionalText: '路由与 VRRP 是两套控制面。VRRP 只迁移虚拟网关，不改变静态路由的下一跳；上游回程若仍指向故障设备的物理地址，外部请求会被送到无法转发的一侧。本实验的静态回程 via .1/.2 是上游 S5700 同网段内的两个真实下一跳，故障时通过删除主路由让备用生效，这是可跟做的手工联动；它不承诺自动跟随 VRRP。若写成 via 192.0.2.254，下一跳需要可解析，否则 VRP 不安装该路由，display ip routing-table 看不到它，不能作为成功基线。上游设备整机转发故障时，即使两条链路仍 Up，静态回程与 track 都不会自动修正，需要外部探测或人工切换。',
+        focusNodeIds: ['fw-a', 'fw-b', 'internet', 'core-sw'],
+        focusEdgeIds: ['ha-inet-fwa', 'ha-inet-fwb', 'ha-inet-ext', 'ha-vrrp-core'],
+        evidenceText: 'display ip routing-table 192.0.2.0 核对优选下一跳是 .1 还是 .2；ext-pc 方向与 app-srv 方向分别测试；在 upstream 与 fw 上对照 ARP、接口计数与 VRRP Master。',
+        directionHints: ['先看 VRRP 归属', '再看上游回程下一跳', '最后看正反双向'],
       },
       {
         id: 'ha-step-boundary',
-        title: '控制面与数据面分开看',
-        plainText: '设备显示邻居正常，不代表业务连接能建立；设备显示会话同步正常，也不代表回程策略正确。把三层证据分开，才能判断切换保住了什么。',
-        professionalText: '控制面证据包括 VRRP 状态、路由邻居、同步通道状态。数据面证据包括会话表、NAT 映射、策略命中与端到端连通性。业务证据则是应用层请求是否成功。三层要分别核对。',
-        focusNodeIds: ['app-srv', 'db-srv', 'adm-pc', 'core-sw'],
-        focusEdgeIds: ['ha-core-app', 'ha-core-db', 'ha-core-adm'],
-        evidenceText: '同时记录 VRRP 状态、会话表与一次真实业务请求结果，形成三层证据。',
+        title: '控制面、数据面、业务面分开看',
+        plainText: '判断切换是否真的保住业务，要同时给出三层证据：控制面看 VRRP 状态、track 与抢占；数据面看虚拟 MAC、ARP、路由下一跳与内外接口计数；业务面看一次真实的跨网段 HTTP/数据库请求与同网段对照。只报“切换成功”或只 ping 通 VIP 不能说明连接连续。',
+        professionalText: '控制面证据回答“谁应该转发”，数据面证据回答“包实际怎么走”，业务面证据回答“应用是否可用”。三者可能不一致：VRRP Master 正常但上游回程仍指向旧设备、VIP 可 ping 但策略拒绝新连接、同网段对照仍通但跨网段失败。排障顺序是先控制面确认角色，再数据面确认路径与回程，最后用业务请求闭环；恢复后重复同一组证据，形成可对比的记录。纯 AR 环境不把会话表当作证据，状态化平台另测。',
+        focusNodeIds: ['app-srv', 'db-srv', 'adm-pc', 'core-sw', 'ext-pc'],
+        focusEdgeIds: ['ha-core-app', 'ha-core-db', 'ha-core-adm', 'ha-inet-ext'],
+        evidenceText: '同时记录 display vrrp、display ip routing-table、display arp、接口计数与一次跨网段业务请求结果；同网段 adm→app 对照；恢复抢占后重复测量。',
         directionHints: ['控制面先确认', '数据面再确认', '业务面最后确认'],
       },
     ],
@@ -699,16 +703,24 @@ display mpls lsp`,
       {
         heading: '切换成功为什么业务仍断',
         paragraphs: [
-          'VRRP 只保证虚拟网关地址有人接管。已经建立的 TCP 连接、NAT 映射、应用登录状态并不在 VRRP 的保护范围内。',
-          '若备设备没有同步会话，或者回程路径落到了未同步的一侧，主机看到的就是网关还在、连接却断了。',
+          'VRRP 只保证虚拟网关 192.0.2.254 有人接管。跨网段请求能否恢复，还取决于上游静态回程是否指向当前 Master、请求与回程是否落在同一台设备、策略是否放行。',
+          '同网段 adm-pc .40 → app .20 根本不经过 VIP，切换前后都应通；它只能作为对照，不能证明网关路径。真正覆盖 VIP 的是 ext-pc 203.0.113.3 → app 192.0.2.20 的跨网段请求。',
         ],
-        bullets: ['VRRP 保护网关', '会话同步保护连接', '策略与路由保护回程'],
+        bullets: ['VRRP 保护网关', '上游回程保护外部进入方向', '会话同步保护状态化连接'],
+      },
+      {
+        heading: '两个故障为什么不能一起做',
+        paragraphs: [
+          '故障 A 是内口 G0/0/0 shutdown，直接破坏 fw-a 的 VRRP 参与和内网转发；故障 B 是外口 G0/0/1 shutdown，通过 track 降优先级。若内口仍 down 就做 track，失败可能来自内口、track 或上游回程，无法归因。',
+          '正确顺序是 A 完全恢复并确认 fw-a 重新成为 Master，再单独做 B；每次只改一个变量，恢复后再进入下一项。',
+        ],
+        bullets: ['一次只注入一个故障', 'A 恢复确认 Master 后做 B', '上游回程单独核对'],
       },
       {
         heading: '双机不等于无单点',
         paragraphs: [
-          '两台设备都健康，也可能共用一条上行链路、一个会话同步口、一台核心交换机或同一个上游邻居。',
-          '判断冗余是否成立，要看故障域是否真的分离，而不是只看设备数量。',
+          '两台设备都健康，也可能共用内/外网 S5700、同一个上游 AR、一条会话同步链路、一台核心交换机或同一份错误的策略基线。',
+          '判断冗余是否成立，要看故障域是否真的分离，而不是只看设备数量；分别断开共享组件并观察三层证据，才能确认。',
         ],
       },
     ],
@@ -716,190 +728,414 @@ display mpls lsp`,
       {
         heading: 'VRRP 的基本行为',
         paragraphs: [
-          'VRRP 路由器组共享一个虚拟 IP 与虚拟 MAC，优先级最高的设备成为 Master 并响应 ARP。',
-          'Master 定期发送通告，备设备在超时后接管。抢占与延迟决定原主恢复后的行为。',
+          'VRRP 路由器组共享一个虚拟 IP 与虚拟 MAC，优先级最高的设备成为 Master 并响应 ARP；本课 VRID 10 对应虚拟 MAC 00-00-5E-00-01-0A。',
+          'Master 按通告间隔发送 VRRP 报文，Backup 在 Master_Down_Interval 后接管。抢占与延迟决定原主恢复后的行为；优先级 255 只用于拥有该虚拟 IP 的地址所有者。',
         ],
         bullets: ['虚拟 IP 与虚拟 MAC 一起漂移', '优先级与抢占决定归属', '只覆盖网关这一跳'],
       },
       {
-        heading: '状态化业务的 HA 边界',
+        heading: '同网段与跨网段是两条判据',
         paragraphs: [
-          '状态化防火墙需要同步会话表、NAT 表与应用层状态，备设备才能在接管后延续连接。',
-          '同步是异步的，切换瞬间可能存在尚未同步的最新会话，因此仍会有少量连接中断。',
+          '192.0.2.0/24 内主机互访时，目的地址与源地址同网段，主机直接 ARP 目的主机，交换机按 MAC 二层转发，不经过默认网关。adm .40 → app .20 属于这一类。',
+          'ext-pc 203.0.113.3/29 → app 192.0.2.20/24 是跨网段，必须经过 ext-pc 的网关 .6、上游回程与当前 Master 的外口/内口，回程再由 app 的网关 VIP .254 返回。只有这条路径能证明 VIP 与当前 Master 的作用。',
         ],
+        bullets: ['同网段看二层转发', '跨网段看网关与回程', '同网段 ping 不能证明 VIP 路径'],
       },
       {
-        heading: '安全域与回程',
+        heading: '状态化业务的 HA 边界',
         paragraphs: [
-          '安全域把接口分组，策略在域间匹配。接口到安全域的映射在切换前后必须一致。',
-          '非对称路径会让请求与回程落在不同设备，若状态不同步，回程会被当成非法流量丢弃。',
+          '状态化防火墙需要同步会话表、NAT 表与应用层状态，备设备才能在接管后延续连接；同步通道与 VRRP 是两条独立机制。',
+          '同步是异步的，切换瞬间可能存在尚未同步的最新会话，因此仍会有少量连接中断；同步链路本身也要冗余与监控。本课 AR 不具备这些能力。',
         ],
-        bullets: ['域间策略要两侧一致', '非对称路径要避免', '回程是常见盲点'],
       },
     ],
     proTheory: [
       {
+        heading: 'track 与上游故障检测的边界',
+        paragraphs: [
+          'vrrp vrid 10 track interface GigabitEthernet0/0/1 reduced 30 把接口状态映射为优先级：fw-a 从 120 降到 90，低于 fw-b 的 100。它检测的是本设备接口的物理/协议状态，不检测上游路由器是否在转发、路由是否可达。',
+          '上游链路两端都 Up 但对端设备故障、上游路由黑洞或策略丢弃时，track 不会触发；这类场景需要 BFD、路由跟踪或外部探针，并明确由谁触发切换。不要声称 track 能覆盖所有上游故障，也不要伪造收敛毫秒。',
+        ],
+        bullets: ['接口状态不等于转发可用', '降级后必须低于 Backup 优先级', 'BFD/路由跟踪是另一层机制'],
+      },
+      {
+        heading: '上游静态回程的手工切换与恢复',
+        paragraphs: [
+          '本实验把上游静态回程写成 192.0.2.0/24 via 203.0.113.1 主、via 203.0.113.2 preference 70 备。故障时 .1 不可用，手工删除 via .1 让 .2 生效；恢复时手工加回 .1。这是可跟做的显式操作，不是自动联动。',
+          '若把下一跳写成 192.0.2.254，需要先有可解析的 192.0.2.0/24 路径；在纯静态环境里该路由不会安装，外部方向仍然断。本课把它作为失败现象，而不是成功基线。',
+        ],
+        bullets: ['静态回程不跟随 VRRP', '故障删 .1、恢复加 .1', 'via .254 不可安装是失败项'],
+      },
+      {
         heading: '同步通道与脑裂',
         paragraphs: [
           '会话同步通常走独立心跳或专用链路。同步链路中断时，两台设备可能都认为自己应为主，形成双主。',
-          '双主会同时响应虚拟网关，导致 ARP 抖动与会话分裂。心跳链路本身需要冗余与监控。',
+          '双主会同时响应虚拟网关，导致 ARP 抖动与会话分裂；心跳链路本身需要冗余、监控与明确的故障处理策略。纯 AR 没有会话表，也没有此类同步。',
         ],
-        bullets: ['心跳链路是独立故障域', '双主比单主更难排查'],
-      },
-      {
-        heading: '路由联动与切换收敛',
-        paragraphs: [
-          '切换后上下行路由需要重新指向新主设备。仅依赖 VRRP 不会让路由协议自动改变下一跳。',
-          '常见做法是路由度量联动、接口监控联动或明确的静态路由切换。每种方式都要验证收敛时间。',
-        ],
+        bullets: ['心跳链路是独立故障域', '双主比单主更难排查', 'AR 无状态化同步'],
       },
       {
         heading: '可用性判据的分层',
         paragraphs: [
-          '控制面可用看 VRRP 状态、邻居状态、同步通道状态；数据面可用看会话表、NAT 映射、策略命中；业务可用看应用请求成功率。',
-          '只报“切换成功”而不给出三层证据，无法说明业务是否真的连续。',
+          '控制面可用看 VRRP 状态、track 状态、抢占结果与接口状态；数据面可用看虚拟 MAC、ARP、路由下一跳与接口计数；业务可用看跨网段请求成功率与同网段对照。',
+          '只报“切换成功”或只 ping 通 VIP，无法说明业务是否真的连续；恢复后要重复同一组证据，确认不是偶然恢复。',
         ],
       },
     ],
     lab: {
       platform: 'eNSP',
-      devices: ['AR 路由器 2 台作为双机网关', 'S5700 交换机 1 台作为核心交换', 'Linux 服务器 2 台分别扮演应用与数据库', 'PC 1 台作为管理终端'],
+      devices: [
+        'AR 路由器 3 台：fw-a、fw-b 作为 VRRP 双机网关，upstream 作为外部上游与静态回程端',
+        'S5700 交换机 2 台：内网 S5700 提供 192.0.2.0/24 共享 L2，外网 S5700 提供 203.0.113.0/29 共享 L2',
+        '三层交换机 1 台：core-sw，Vlanif10 192.0.2.10/24，默认网关 192.0.2.254',
+        'Linux 服务器 2 台：app-srv 192.0.2.20/24、db-srv 192.0.2.30/24',
+        'PC 2 台：adm-pc 192.0.2.40/24；ext-pc 203.0.113.3/29（Linux 或 PC）',
+      ],
       versions: '以合法取得且受支持的镜像版本为准',
       requirements: [
-        'eNSP 中两台 AR 通过交换机互联，配置 VRRP 虚拟网关 192.0.2.254。',
-        '防火墙会话同步不作为 eNSP 必做项，eNSP 不具备状态化安全设备能力时会话同步部分仅理论；若需观察状态化行为，在 EVE-NG 中使用合法取得的安全设备镜像做可选扩展。',
-        '所有地址为合成实验地址，不对应任何真实网络。',
-        '本课拓扑用于机制示意；实验地址以本实验列表为准，二者不要求逐节点相同。',
+        '内网 S5700 端口表：G0/0/1 ↔ fw-a G0/0/0（192.0.2.1/24），G0/0/2 ↔ fw-b G0/0/0（192.0.2.2/24），G0/0/3 ↔ core-sw G0/0/24，G0/0/4 ↔ app-srv（192.0.2.20/24），G0/0/5 ↔ db-srv（192.0.2.30/24），G0/0/6 ↔ adm-pc（192.0.2.40/24）；全部同一 VLAN 10、同一 192.0.2.0/24，VIP 192.0.2.254。',
+        '外网 S5700 端口表：G0/0/1 ↔ fw-a G0/0/1（203.0.113.1/29），G0/0/2 ↔ fw-b G0/0/1（203.0.113.2/29），G0/0/3 ↔ upstream G0/0/1（203.0.113.6/29），G0/0/4 ↔ ext-pc（203.0.113.3/29）；全部同一 VLAN 20、同一 203.0.113.0/29。',
+        '两台 S5700 是共享 L2，不是 fw-a 与 fw-b 之间的直连；fw-a/fw-b 的内外口分别接入各自共享二层，VIP 不是物理设备。',
+        '两台 AR 配置同一 VRRP 组 vrid 10、虚拟 IP 192.0.2.254；fw-a 优先级 120、fw-b 优先级 100，两者都配置 preempt-mode timer delay 30；fw-a 配置 track interface GigabitEthernet0/0/1 reduced 30。',
+        'fw-a 与 fw-b 的默认路由均为 0.0.0.0/0 → 203.0.113.6；track 只反映本设备 G0/0/1 状态，不检测 upstream 整机转发故障。',
+        'upstream 静态回程初始为 192.0.2.0/24 via 203.0.113.1 主、via 203.0.113.2 preference 70 备；故障时手工删除 via .1 让 .2 生效，恢复时手工加回 .1。',
+        '不要使用 192.0.2.0/24 via 192.0.2.254 作为成功基线：没有可解析路径时 VRP 不安装该静态路由，display ip routing-table 看不到它。',
+        'eNSP 的 AR 路由器不提供 HRP 或状态化会话同步，本实验只验证无状态转发、VRRP 与上游回程；EVE-NG 合法安全设备镜像的状态化同步作为另测，不在本实验伪造 hrp 命令或会话表。',
+        '所有地址为合成实验地址，不对应任何真实网络；app/db/adm 的默认网关统一为 192.0.2.254，ext-pc 默认网关为 203.0.113.6。',
       ],
       addressing: [
-        'VRRP 虚拟网关 192.0.2.254/24。',
-        'fw-a 真实接口 192.0.2.1/24，fw-b 真实接口 192.0.2.2/24。',
-        '上行互联 203.0.113.0/30，两端分别使用 .1 与 .2。',
-        '服务器与管理终端位于 192.0.2.0/24 内。',
+        'internet/upstream · G0/0/1 · 203.0.113.6/29 · 外网 S5700 VLAN20，网段 203.0.113.0/29',
+        'ext-pc · 203.0.113.3/29 · GW 203.0.113.6 · 外网 S5700 G0/0/4',
+        'fw-a · G0/0/1 · 203.0.113.1/29 · 外网 S5700 G0/0/1',
+        'fw-a · G0/0/0 · 192.0.2.1/24 · 内网 S5700 G0/0/1，VRRP 成员',
+        'fw-b · G0/0/1 · 203.0.113.2/29 · 外网 S5700 G0/0/2',
+        'fw-b · G0/0/0 · 192.0.2.2/24 · 内网 S5700 G0/0/2，VRRP 成员',
+        'VRRP · vrid 10 · 虚拟 IP 192.0.2.254/24 · 虚拟 MAC 00-00-5E-00-01-0A，非物理设备',
+        'core-sw · Vlanif10 · 192.0.2.10/24 · 默认路由 192.0.2.254；G0/0/24 接内网 S5700 G0/0/3',
+        'app-srv · 192.0.2.20/24 · GW 192.0.2.254 · 内网 S5700 G0/0/4',
+        'db-srv · 192.0.2.30/24 · GW 192.0.2.254 · 内网 S5700 G0/0/5',
+        'adm-pc · 192.0.2.40/24 · GW 192.0.2.254 · 内网 S5700 G0/0/6',
+        '上游静态回程（初始）· 192.0.2.0/24 via 203.0.113.1 主、via 203.0.113.2 preference 70 备',
+        '故障切换 · 删除 via 203.0.113.1，使 via 203.0.113.2 生效；恢复时加回 via 203.0.113.1',
       ],
       tasks: [
         {
-          title: '建立 VRRP 主备',
+          title: '建立基线并区分同网段/跨网段',
           steps: [
-            '在两台 AR 的下行接口配置 192.0.2.1 与 192.0.2.2。',
-            '配置同一个 VRRP 组与虚拟 IP 192.0.2.254。',
-            '把 fw-a 优先级调高，确认其成为 Master。',
-            '在管理终端查看网关 MAC 与 ARP 表。',
+            '按地址表配置内网 S5700、外网 S5700、core-sw、fw-a、fw-b、upstream、app-srv、db-srv、adm-pc 与 ext-pc。',
+            '在 fw-a 与 fw-b 上 display vrrp verbose，确认 fw-a 为 Master、优先级 120，fw-b 为 Backup、优先级 100，两者 preempt delay 均为 30。',
+            '在 core-sw 与 adm-pc 上 display arp，确认 192.0.2.254 对应虚拟 MAC 00-00-5e-00-01-0a。',
+            '在 upstream 上 display ip routing-table 192.0.2.0，确认优选下一跳为 203.0.113.1、备用 via 203.0.113.2 preference 70。',
+            '从 adm-pc ping 192.0.2.20，记录同网段对照；从 ext-pc ping 192.0.2.20，记录跨网段正例；确认两条路径都通，并在 ext-pc 上 traceroute 192.0.2.20。',
           ],
-          observe: '确认虚拟 IP 与虚拟 MAC 都指向 fw-a，主机可以通过虚拟网关访问服务器。',
+          observe: '同网段 adm→app 在 core-sw 与内网 S5700 二层转发，不经过 VIP；跨网段 ext→app 经 .6、upstream 回程 .1、fw-a 外口/内口到 app，回程经 app 网关 .254 回到 fw-a。只有跨网段路径覆盖 VIP。',
         },
         {
-          title: '执行切换并观察会话',
+          title: '故障 A：shutdown fw-a 内口 G0/0/0',
           steps: [
-            '在管理终端建立一条持续业务连接。',
-            '断开 fw-a 的下行接口或关闭设备。',
-            '观察 fw-b 是否接管虚拟网关。',
-            '记录业务连接是否中断以及中断时长。',
+            '确认 fw-a 为 Master、upstream 回程优选 .1。',
+            '在 fw-a 上 interface GigabitEthernet0/0/0 后执行 shutdown。',
+            '等待 fw-b 变为 Master；在 fw-b 上 display vrrp 确认 State，在 core-sw 上观察虚拟 MAC 是否更新。',
+            '从 adm-pc ping 192.0.2.20，确认同网段对照仍通；从 ext-pc ping 192.0.2.20，确认跨网段失败。',
+            '在 upstream 上删除 via 203.0.113.1 的静态回程，使 via 203.0.113.2 preference 70 生效，再确认 display ip routing-table 192.0.2.0 优选 .2。',
+            '从 ext-pc ping 192.0.2.20，确认跨网段恢复；检查请求经 fw-b 外口进入、回程经 VIP .254（当前 Master fw-b）返回。',
           ],
-          observe: '对比切换前后的会话表与业务连接状态，判断中断来自网关漂移还是会话缺失。',
+          observe: '故障 A 只证明内口故障导致 fw-b 接管；跨网段失败的直接原因是 upstream 回程仍指向 .1。只有手工切到 .2 后跨网段才恢复；同网段对照始终通，不能用来证明 VIP。',
         },
         {
-          title: '验证回程与路由',
+          title: '故障 A 恢复：内口、抢占与上游 .1',
           steps: [
-            '切换后检查 fw-b 的上行路由与邻居状态。',
-            '确认回程流量经过 fw-b 而不是仍指向 fw-a。',
-            '恢复 fw-a 并开启抢占。',
-            '观察第二次切换对业务的影响。',
+            '在 fw-a 上 interface GigabitEthernet0/0/0 后执行 undo shutdown。',
+            '等待约 30 秒抢占延迟，在 fw-a 与 fw-b 上 display vrrp，确认 fw-a 回到 Master、fw-b 回到 Backup。',
+            '此时 upstream 仍优选 .2，说明去程可能经 fw-b、回程经 VIP 到 fw-a，出现非对称路径；记录而不是直接宣布业务恢复。',
+            '在 upstream 上重新加回 192.0.2.0/24 via 203.0.113.1，display ip routing-table 192.0.2.0 确认优选 .1。',
+            '从 ext-pc ping 与 curl 192.0.2.20，并从 app-srv 反向测试到 203.0.113.3，确认正反路径一致。',
           ],
-          observe: '记录抢占恢复时虚拟网关归属变化与业务恢复时间，确认回程路径一致。',
+          observe: 'A 的恢复必须同时完成内口 undo、30 秒抢占确认和上游 .1 回程恢复；只看到 fw-a Master 就宣布恢复，会漏掉上游方向仍指向 .2 的非对称窗口。',
+        },
+        {
+          title: '故障 B：shutdown fw-a 外口 G0/0/1 触发 track',
+          steps: [
+            '确认故障 A 已完全恢复：fw-a 为 Master、upstream 优选 .1、同网段与跨网段都通。',
+            '在 fw-a 上 interface GigabitEthernet0/0/1 后执行 shutdown。',
+            'display vrrp verbose 观察 fw-a 优先级 120→90、Track Down；等待 fw-b 在自身 30 秒抢占延迟后以 100 成为 Master。',
+            '从 adm-pc ping 192.0.2.20，确认同网段对照仍通；从 ext-pc ping 192.0.2.20，确认跨网段失败。',
+            '在 upstream 上删除 via 203.0.113.1，使 via .2 生效；再次从 ext-pc 测试跨网段恢复。',
+          ],
+          observe: '故障 B 中 track 只把本设备接口状态映射为优先级；跨网段仍失败的原因与 A 相同：上游回程还指向 .1。手工切到 .2 后才恢复。',
+        },
+        {
+          title: '故障 B 恢复：外口、抢占与上游 .1',
+          steps: [
+            '在 fw-a 上 interface GigabitEthernet0/0/1 后执行 undo shutdown，确认 track 恢复、优先级回到 120。',
+            '等待约 30 秒抢占延迟，确认 fw-a 重新成为 Master。',
+            '在 upstream 上重新加回 via 203.0.113.1，确认 display ip routing-table 192.0.2.0 优选 .1。',
+            '从 ext-pc 测试到 app-srv，并从 app-srv 测试到 ext-pc，确认双向通。',
+            '记录控制面、数据面、业务面证据，确认恢复不是偶然。',
+          ],
+          observe: '恢复同样需要外口 undo、30 秒抢占与上游 .1 回程三步；任何一步缺失都会留下失败或非对称窗口。',
+        },
+        {
+          title: '状态化会话边界（guide-only）',
+          steps: [
+            '在 eNSP 的 AR 上确认没有 HRP/状态化会话同步命令，记录“本平台只验证无状态转发与 VRRP”。',
+            '用一条 TCP 连接观察故障 A/B 前后连接是否靠重传继续；记录结果并说明 AR 无状态。',
+            '若具备 EVE-NG 与合法安全设备镜像，另建状态化同步实验，对比切换前后的会话表与 NAT 映射。',
+            '不把 VRRP 优先级变化、虚拟 MAC 漂移或 AR 上的旧连接表现写成会话同步证据。',
+          ],
+          observe: '纯 AR 没有会话表，旧 TCP 可能重传继续，不能因为旧连接断了就写“VRRP 未同步”；状态化保持需要另一平台单独验证。',
         },
       ],
       commands: [
         {
-          title: 'fw-a 的 VRRP 与接口配置',
+          title: '内网 S5700 配置：VLAN10 与共享二层端口（VRP）',
           language: 'text',
-          code: `interface GigabitEthernet0/0/0
+          code: `system-view
+sysname INNER-SW
+vlan 10
+ quit
+interface GigabitEthernet0/0/1
+ port link-type access
+ port default vlan 10
+ quit
+interface GigabitEthernet0/0/2
+ port link-type access
+ port default vlan 10
+ quit
+interface GigabitEthernet0/0/3
+ port link-type access
+ port default vlan 10
+ quit
+interface GigabitEthernet0/0/4
+ port link-type access
+ port default vlan 10
+ quit
+interface GigabitEthernet0/0/5
+ port link-type access
+ port default vlan 10
+ quit
+interface GigabitEthernet0/0/6
+ port link-type access
+ port default vlan 10
+ quit
+display vlan`,
+        },
+        {
+          title: '外网 S5700 配置：VLAN20 与共享二层端口（VRP）',
+          language: 'text',
+          code: `system-view
+sysname OUTER-SW
+vlan 20
+ quit
+interface GigabitEthernet0/0/1
+ port link-type access
+ port default vlan 20
+ quit
+interface GigabitEthernet0/0/2
+ port link-type access
+ port default vlan 20
+ quit
+interface GigabitEthernet0/0/3
+ port link-type access
+ port default vlan 20
+ quit
+interface GigabitEthernet0/0/4
+ port link-type access
+ port default vlan 20
+ quit
+display vlan`,
+        },
+        {
+          title: 'core-sw 配置：Vlanif10、上行端口与默认网关（S5700/VRP）',
+          language: 'text',
+          code: `system-view
+sysname CORE-SW
+vlan 10
+ quit
+interface Vlanif10
+ ip address 192.0.2.10 255.255.255.0
+ quit
+interface GigabitEthernet0/0/24
+ port link-type access
+ port default vlan 10
+ quit
+ip route-static 0.0.0.0 0.0.0.0 192.0.2.254
+display ip routing-table`,
+        },
+        {
+          title: 'fw-a 完整配置：双接口、VRRP vrid 10、抢占延迟、track 与默认路由（VRP）',
+          language: 'text',
+          code: `system-view
+sysname FW-A
+interface GigabitEthernet0/0/0
  ip address 192.0.2.1 255.255.255.0
  vrrp vrid 10 virtual-ip 192.0.2.254
  vrrp vrid 10 priority 120
- vrrp vrid 10 preempt-mode timer delay 20`,
+ vrrp vrid 10 preempt-mode timer delay 30
+ vrrp vrid 10 track interface GigabitEthernet0/0/1 reduced 30
+ quit
+interface GigabitEthernet0/0/1
+ ip address 203.0.113.1 255.255.255.248
+ quit
+ip route-static 0.0.0.0 0.0.0.0 203.0.113.6
+display vrrp verbose`,
         },
         {
-          title: '上行接口与默认路由',
+          title: 'fw-b 完整配置：双接口、VRRP vrid 10、抢占延迟、track 与默认路由（VRP）',
           language: 'text',
-          code: `interface GigabitEthernet0/0/1
- ip address 203.0.113.1 255.255.255.252
-ip route-static 0.0.0.0 0.0.0.0 203.0.113.2`,
+          code: `system-view
+sysname FW-B
+interface GigabitEthernet0/0/0
+ ip address 192.0.2.2 255.255.255.0
+ vrrp vrid 10 virtual-ip 192.0.2.254
+ vrrp vrid 10 priority 100
+ vrrp vrid 10 preempt-mode timer delay 30
+ vrrp vrid 10 track interface GigabitEthernet0/0/1 reduced 30
+ quit
+interface GigabitEthernet0/0/1
+ ip address 203.0.113.2 255.255.255.248
+ quit
+ip route-static 0.0.0.0 0.0.0.0 203.0.113.6
+display vrrp verbose`,
         },
         {
-          title: '状态核对命令',
+          title: 'upstream 完整配置：外网接口、主备静态回程与手工切换（VRP）',
           language: 'text',
-          code: `display vrrp
-display vrrp statistics
-display ip routing-table
-display arp all`,
+          code: `system-view
+sysname UPSTREAM
+interface GigabitEthernet0/0/1
+ ip address 203.0.113.6 255.255.255.248
+ quit
+ip route-static 192.0.2.0 255.255.255.0 203.0.113.1
+ip route-static 192.0.2.0 255.255.255.0 203.0.113.2 preference 70
+display ip routing-table 192.0.2.0`,
+        },
+        {
+          title: 'ext-pc Linux 配置与跨网段测试（bash）',
+          language: 'bash',
+          code: `sudo ip link set eth0 up
+sudo ip addr add 203.0.113.3/29 dev eth0
+sudo ip route add default via 203.0.113.6
+ip addr show eth0
+ip route show
+ping -c 4 192.0.2.20
+traceroute 192.0.2.20`,
+        },
+        {
+          title: '测试 A/B 的 shutdown、undo 与上游回程切换（VRP）',
+          language: 'text',
+          code: `system-view
+sysname FW-A
+interface GigabitEthernet0/0/0
+shutdown
+quit
+display vrrp verbose
+interface GigabitEthernet0/0/0
+undo shutdown
+quit
+display vrrp verbose
+interface GigabitEthernet0/0/1
+shutdown
+quit
+display vrrp verbose
+interface GigabitEthernet0/0/1
+undo shutdown
+quit
+display vrrp verbose
+sysname UPSTREAM
+undo ip route-static 192.0.2.0 255.255.255.0 203.0.113.1
+display ip routing-table 192.0.2.0
+ip route-static 192.0.2.0 255.255.255.0 203.0.113.1
+display ip routing-table 192.0.2.0`,
         },
       ],
       verification: [
-        '切换前 fw-a 为 Master，虚拟 IP 与虚拟 MAC 均由 fw-a 持有。',
-        '断开 fw-a 后 fw-b 成为 Master，管理终端仍能通过 192.0.2.254 访问服务器。',
-        '恢复 fw-a 并触发抢占后，虚拟网关回到 fw-a，业务恢复时间可重复测量。',
-        '切换前后回程路由下一跳与当前 Master 一致，未出现非对称路径。',
+        '基线：fw-a 为 Master、优先级 120，fw-b 为 Backup、优先级 100，两者 preempt delay 30；192.0.2.254 对应虚拟 MAC 00-00-5e-00-01-0a。',
+        '同网段对照：adm-pc .40 → app .20 在 core-sw 与内网 S5700 二层转发，切换前后保持可用，不经过 VIP。',
+        '跨网段正例：ext-pc .3 → app .20 经 upstream .6、回程 .1 与当前 Master 成功；回程经 app 网关 VIP .254。',
+        '故障 A：shutdown fw-a G0/0/0 后 fw-b 成为 Master，同网段对照仍通，跨网段失败；上游删除 .1、改用 .2 后跨网段恢复。',
+        '故障 A 恢复：undo shutdown G0/0/0，等 30 秒抢占确认 fw-a Master；恢复上游 .1 后双向验证，记录恢复前的非对称窗口。',
+        '故障 B：在 A 完全恢复后 shutdown fw-a G0/0/1，优先级 120→90、Track Down，fw-b 在 30 秒抢占延迟后成为 Master；同网段对照仍通，跨网段失败，手工改用 .2 后恢复。',
+        '故障 B 恢复：undo shutdown G0/0/1，等 30 秒抢占确认 fw-a Master，恢复上游 .1 后双向验证。',
+        '上游正反路径：display ip routing-table 192.0.2.0 的主备下一跳、ext-pc→app 与 app→ext-pc 两个方向都要检查，不只看 VRRP 公告。',
+        '控制面、数据面、业务面证据分别记录；不把 VRRP 状态、ping VIP 或同网段 ping 单独当作业务连续。',
+        '不声称本实验已在真实 eNSP 执行；状态化会话同步未验证，属 guide-only。',
       ],
       expected: [
-        'VRRP 切换成功，但无状态同步时已有 TCP 连接会中断。',
-        '抢占延迟过短时，主设备恢复会造成一次额外短暂中断。',
-        '上行邻居未重建时，虚拟网关正常但业务仍不通。',
+        '同网段 adm→app 始终可用，因为它不经过 VIP；这条对照不能证明 VRRP 网关路径。',
+        '跨网段 ext→app 在故障 A/B 未切换上游回程时失败；VRRP Master 变化本身不会让 upstream 回程自动改向。',
+        '手工删除上游 via .1、改用 via .2 后跨网段恢复；恢复 .1 后正反路径一致。',
+        'track 只在 fw-a 外口状态变化时降级；上游设备整机故障而接口仍 Up 时不会触发。',
+        '纯 AR 无状态转发，旧 TCP 可能重传继续，不能把旧连接断开直接归因于 VRRP 未同步。',
+        '状态化防火墙的会话保持未在本实验验证；VIP 可 ping 不等于旧会话保留。',
       ],
       faults: [
-        '关闭会话同步或跳过同步步骤，观察切换后连接是否重建。',
-        '把 fw-b 的上行默认路由指向错误下一跳，观察回程失败现象。',
+        '只看到 fw-b Master 就宣布外网业务恢复，不检查 upstream 回程仍指向 .1，跨网段实际失败。',
+        '故障 A 内口仍 down 时去做故障 B 的 track，失败原因混杂，无法归因。',
+        '把同网段 adm→app ping 当作经过 VIP 的证据，忽略它只在 core-sw/内网 S5700 二层转发。',
+        '在上游写入 192.0.2.0/24 via 192.0.2.254 且无可解析路径，静态路由不安装，外部方向仍断。',
+        '把 ping 通 VIP 当作状态化旧会话保留的证据，或把 AR 旧 TCP 断开直接归因于“VRRP 未同步”。',
       ],
       recovery: [
-        '恢复同步与正确路由后，重新测试切换，确认连接中断时间缩短。',
-        '关闭抢占或增大抢占延迟，确认主设备恢复不再造成二次中断。',
+        '恢复顺序：先 undo shutdown 故障接口，等 30 秒抢占确认 fw-a Master，再加回 upstream via .1，最后双向验证。',
+        '上游回程恢复后执行 display ip routing-table 192.0.2.0，确认优选 .1 且 .2 为备份；ext-pc 与 app-srv 两个方向都测试。',
+        '把上游回程写法改为 via .1/.2，删除 via .254 的错误基线；确认 display ip routing-table 能看到并安装静态路由。',
+        '恢复后重复控制面、数据面、业务面证据，确认不是偶然恢复；状态化平台另测会话表。',
       ],
       status: 'guide-only',
-      statusNote: '依据公开标准与厂商文档编写，尚未在指定平台实机执行。',
+      statusNote: '2026-11-29 P1 定向修正；仍为 guide-only，尚未在 eNSP/EVE-NG 实机执行；状态化会话同步需另用合法镜像平台验证。',
       sources: [
-        { title: 'RFC 5798 Virtual Router Redundancy Protocol Version 3', url: 'https://www.rfc-editor.org/rfc/rfc5798' },
-        { title: '华为企业技术支持', url: 'https://info.support.huawei.com/' },
-        { title: 'EVE-NG How-To 文档', url: 'https://www.eve-ng.net/index.php/documentation/howtos/' },
+        { title: 'RFC 5798 Virtual Router Redundancy Protocol Version 3', url: 'https://www.rfc-editor.org/rfc/rfc5798', note: 'VRRP 状态机、优先级、抢占与虚拟 MAC。' },
+        { title: 'RFC 826 An Ethernet Address Resolution Protocol', url: 'https://www.rfc-editor.org/rfc/rfc826', note: '虚拟网关的 ARP 行为基础。' },
+        { title: '华为企业技术支持', url: 'https://info.support.huawei.com/', note: 'VRRP、track 与静态路由配置入口。' },
+        { title: 'EVE-NG How-To 文档', url: 'https://www.eve-ng.net/index.php/documentation/howtos/', note: '安全设备镜像的合法准备方式。' },
       ],
     },
     challenges: [
       {
         id: 'ha-choice-tcp',
         kind: 'choice',
-        reviewStepIds: ['ha-step-vrrp', 'ha-step-session'],
-        prompt: 'VRRP 切换成功，但已有 TCP 会话断开，最可能的原因是什么？',
-        hint: 'VRRP 保护的是哪一层？',
+        reviewStepIds: ['ha-step-session', 'ha-step-neighbor'],
+        prompt: '切换后 VIP 192.0.2.254 可 ping，一条已有 TCP 断开，但重新发起的新 TCP 可以建立。按本课证据，正确判断是什么？',
+        hint: 'VIP 可达只说明虚拟网关有人响应；旧连接、新连接与路径要分开看。',
         options: [
-          { id: 'a', label: '虚拟网关地址配置错误', explanation: '若地址错误，切换本身就不会成功。' },
-          { id: 'b', label: '备设备没有该会话的状态', correct: true, explanation: 'VRRP 只迁移网关，状态化连接需要额外的会话同步。' },
-          { id: 'c', label: '交换机 STP 未收敛', explanation: 'STP 收敛会影响连通性，但题目已说明切换成功。' },
+          { id: 'a', label: 'VIP 与虚拟 MAC 没有漂移，旧连接断开与网关无关', explanation: '若完全未漂移，新连接也可能继续走原设备；但题目只说新连接可建，不能据此排除漂移与路径变化。' },
+          { id: 'b', label: '检查旧连接路径、当前 Master、上游回程、策略与会话表，再用新连接验证；纯 AR 不能证明会话同步', correct: true, explanation: 'VIP 可达只证明网关有人响应。旧 TCP 断而新 TCP 可建，需要分别核对旧连接经过的设备与路径、当前 Master、上游回程、策略/ACL 与会话表；纯 AR 无状态，旧连接可能重传继续，不能仅凭“VRRP 未同步”归因。' },
+          { id: 'c', label: '一定是 VRRP 没有同步 TCP 会话，直接归因 VRRP', explanation: 'VRRP 不负责会话同步；纯 AR 也没有会话表。旧连接断可能是路径、回程或策略变化，需证据区分。' },
+          { id: 'd', label: 'ping 通 VIP 就说明所有旧连接都应保留', explanation: 'ping 只验证 ICMP 可达，不能证明 TCP 五元组、NAT 映射或策略状态仍存在。' },
         ],
-        explanation: 'VRRP 只保证网关可达，已建立连接能否延续取决于会话同步。',
+        explanation: '正确顺序是先查旧连接路径、当前 Master、上游回程、策略/ACL 与会话表，再用新连接与路径对照验证。纯 AR 无状态，不能证明会话同步；状态化会话保持需另用合法防火墙平台验证。',
       },
       {
         id: 'ha-open-single-point',
         kind: 'open',
-        reviewStepIds: ['ha-step-neighbor', 'ha-step-boundary'],
-        prompt: '主备两台设备都健康，为什么仍可能出现单点？举出至少两个共享故障域并说明如何验证。',
-        hint: '从链路、邻居、同步通道、上游设备四个方向想。',
-        explanation: '两台设备可能共用一条上行链路、一个上游邻居、一条同步链路或一台核心交换机。验证方法是分别断开每个共享组件，观察业务是否同时受影响。',
+        reviewStepIds: ['ha-step-preempt', 'ha-step-boundary'],
+        prompt: '设计一份 HA 验证单：必须包含同网段对照、跨网段经过 VIP、内口故障与 track 故障分开、上游手工切换/恢复，以及状态化防火墙另测。给出步骤、证据和恢复判据。',
+        hint: '从 adm .40→app .20 对照、ext .3→app .20 正例、故障 A 内口、故障 B track、upstream .1/.2 与状态化平台六个方向组织。',
+        explanation: '验证单应先用 adm-pc .40 → app .20 建立同网段对照，再用 ext-pc .3 → app .20 覆盖 VIP 回程；故障 A 只 shutdown fw-a G0/0/0，恢复并确认 fw-a Master 后再做故障 B 的 G0/0/1 track；每次故障都手工删除上游 via .1 让 .2 生效，恢复时加回 .1，并检查正反路径；状态化会话同步另用合法防火墙平台验证。判据同时包含控制面、数据面、业务面证据。',
       },
     ],
     summary: [
-      'VRRP 只迁移虚拟网关，不迁移已有会话与业务状态。',
-      '状态化业务的热备需要会话、NAT 与应用状态的同步。',
-      '安全域映射、回程路由与路由邻居必须与当前 Master 一致。',
-      '判断切换效果要同时给出控制面、数据面与业务面证据。',
+      'VRRP vrid 10 用虚拟 IP 192.0.2.254 与虚拟 MAC 00-00-5E-00-01-0A 承担默认网关，Master 由优先级决定。',
+      '同网段 adm→app 在 core-sw/内网 S5700 二层转发，不经过 VIP，只能作对照；跨网段 ext→app 才覆盖当前 Master 与 VIP 回程。',
+      '故障 A（内口 G0/0/0）与故障 B（外口 G0/0/1 track）必须分开，A 恢复并确认 fw-a Master 后才做 B。',
+      '上游静态回程不会自动跟随 VRRP；故障时手工删 .1 用 .2，恢复时加回 .1，并检查正反路径。',
+      'track 只反映本设备接口状态，不检测上游路由器转发故障；上游整机故障需要 BFD/探测或人工切换。',
+      'AR 无状态转发，不能把旧 TCP 断开直接归因于 VRRP 未同步；状态化会话保持需另用合法平台。',
+      '判断切换效果要同时给出控制面、数据面与业务面证据，恢复后重复测量。',
     ],
     misconceptions: [
-      { wrong: '双机部署后就不存在单点。', right: '共享链路、共享上游、共享同步通道都可能成为单点。' },
-      { wrong: 'VRRP 切换成功等于业务不中断。', right: '切换只保证网关接管，连接是否延续取决于会话同步与回程。' },
-      { wrong: '会话同步开启后所有连接都能保留。', right: '同步是异步的，切换瞬间仍可能有少量会话丢失。' },
+      { wrong: 'adm-pc 能 ping 通 app-srv，说明已经经过 VIP 192.0.2.254。', right: '两者同属 192.0.2.0/24，包在 core-sw 与内网 S5700 二层转发，不经过网关；必须用 ext-pc 203.0.113.3 跨网段访问 app .20 才能覆盖 VIP。' },
+      { wrong: 'VRRP 切换成功，外网业务就一定恢复。', right: 'VRRP 只移动 VIP/MAC；上游静态回程仍可能指向故障设备的物理地址，必须手工切换并验证正反路径。' },
+      { wrong: '开了 track 就能发现上游任何故障。', right: 'track 只跟踪本设备接口物理/协议状态；上游整机转发故障、路由黑洞需要 BFD/路由跟踪或外部探针。' },
+      { wrong: 'AR 没有会话同步，所以切换后 TCP 一定断。', right: 'AR 是无状态转发，旧 TCP 可能靠重传继续；是否断开取决于端点、路径与策略，不能一概而论。' },
+      { wrong: 'ping 通 VIP 就证明旧 TCP 会话被保留。', right: 'ping 只验证 ICMP 可达；旧连接是否延续要看路径、当前 Master、策略与会话表，状态化平台需单独验证。' },
+      { wrong: '上游静态回程会自动跟随 VRRP 改下一跳。', right: '静态路由与 VRRP 是两套控制面；本实验必须手工删除 via .1 让 .2 生效，恢复时手工加回 .1。' },
     ],
     sources: [
-      { title: 'RFC 5798 Virtual Router Redundancy Protocol Version 3', url: 'https://www.rfc-editor.org/rfc/rfc5798', note: 'VRRP 状态机、优先级与抢占。' },
+      { title: 'RFC 5798 Virtual Router Redundancy Protocol Version 3', url: 'https://www.rfc-editor.org/rfc/rfc5798', note: 'VRRP 状态机、优先级、抢占与虚拟 MAC 格式。' },
       { title: 'RFC 826 An Ethernet Address Resolution Protocol', url: 'https://www.rfc-editor.org/rfc/rfc826', note: '虚拟网关的 ARP 行为基础。' },
-      { title: '华为企业技术支持', url: 'https://info.support.huawei.com/', note: 'VRRP 与安全域配置入口。' },
+      { title: '华为企业技术支持', url: 'https://info.support.huawei.com/', note: 'VRRP、track 与静态路由配置入口。' },
       { title: 'EVE-NG How-To 文档', url: 'https://www.eve-ng.net/index.php/documentation/howtos/', note: '安全设备镜像的合法准备方式。' },
     ],
     publicationStatus: 'published',

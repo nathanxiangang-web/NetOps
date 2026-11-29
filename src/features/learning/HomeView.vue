@@ -107,7 +107,7 @@ const coveredTopics = computed(
             <span>从一次 Ping 读懂路径。</span>
           </h1>
           <p class="home-hero-lede hero-lede">
-            13 门课程从 L1 排到 L5：先明确从哪里开始、上次停在哪，再沿一张合成拓扑看设备职责、转发路径与排障证据。
+            {{ contentStats.courseCount }} 门课程从 L1 排到 L5：先明确从哪里开始、上次停在哪，再沿一张合成拓扑看设备职责、转发路径与排障证据。
           </p>
           <div class="home-hero-actions hero-actions">
             <RouterLink class="btn" :to="{ name: 'course', params: { courseId: resumeCourseId } }">
@@ -245,7 +245,7 @@ const coveredTopics = computed(
         <div class="map-head-copy">
           <div class="eyebrow">COURSE MAP</div>
           <h2 class="section-title compact-title">课程地图</h2>
-          <p class="section-lede">13 门课程按 L1–L5 排列；卡片进度读取本机记录，未开始就如实显示。</p>
+          <p class="section-lede">{{ contentStats.courseCount }} 门课程按 L1–L5 排列；卡片进度读取本机记录，未开始就如实显示。</p>
         </div>
         <div class="map-tools">
           <label class="map-search">

@@ -27,13 +27,14 @@ describe('内容聚合与校验', () => {
 
   it('课程、拓扑与实验数量满足交付要求', () => {
     const published = courses.filter((course) => course.publicationStatus === 'published')
-    expect(published.length).toBeGreaterThanOrEqual(12)
-    expect(topologies.length).toBe(13)
+    expect(courses.length).toBe(16)
+    expect(published.length).toBe(16)
+    expect(topologies.length).toBe(16)
     published.forEach((course) => {
       expect(course.steps.length).toBeGreaterThanOrEqual(6)
     })
-    expect(contentStats.guideOnlyLabCount).toBeGreaterThanOrEqual(12)
-    expect(contentStats.verifiedLabCount).toBeGreaterThanOrEqual(1)
+    expect(contentStats.guideOnlyLabCount).toBe(15)
+    expect(contentStats.verifiedLabCount).toBe(1)
     expect(contentStats.analyzedSourceCount).toBe(27)
     expect(contentStats.courseCount).toBe(courses.length)
     expect(contentStats.labCount).toBe(courses.length)
@@ -142,8 +143,8 @@ describe('内容聚合与校验', () => {
     expect(issues.some((issue) => issue.includes('环'))).toBe(true)
   })
 
-  it('13 门课程 26 个挑战的 reviewStepIds 完整且引用本课程步骤', () => {
-    expect(courses.length).toBe(13)
+  it('16 门课程 32 个挑战的 reviewStepIds 完整且引用本课程步骤', () => {
+    expect(courses.length).toBe(16)
     let challengeCount = 0
     courses.forEach((course) => {
       const stepIds = new Set(course.steps.map((step) => step.id))
@@ -164,7 +165,40 @@ describe('内容聚合与校验', () => {
         })
       })
     })
-    expect(challengeCount).toBe(26)
+    expect(challengeCount).toBe(32)
+  })
+
+  it('V0.4 三门企业课程发布、六步、双挑战与 guide-only', () => {
+    const newCourseIds = ['l3-bgp-basics', 'l4-wan-dual-uplink', 'l4-firewall-acl']
+    newCourseIds.forEach((courseId) => {
+      const course = courseById.get(courseId)
+      expect(course, `缺少 V0.4 课程 ${courseId}`).toBeDefined()
+      expect(course?.publicationStatus).toBe('published')
+      expect(course?.steps).toHaveLength(6)
+      expect(course?.challenges).toHaveLength(2)
+      expect(course?.lab.status).toBe('guide-only')
+      course?.challenges.forEach((challenge) => {
+        const reviewStepIds = challenge.reviewStepIds ?? []
+        expect(reviewStepIds.length).toBeGreaterThanOrEqual(1)
+        expect(reviewStepIds.length).toBeLessThanOrEqual(2)
+      })
+    })
+    const enterprisePath = learningPaths.find((path) => path.id === 'path-enterprise')
+    expect(enterprisePath?.courseIds).toEqual([
+      'l3-static-return',
+      'l3-ospf-convergence',
+      'l3-bgp-basics',
+      'l4-wan-dual-uplink',
+      'l4-ha-security',
+      'l4-firewall-acl',
+    ])
+    const bgp = publicTopicCoverage.find((topic) => topic.id === 'bgp')
+    expect(bgp?.label).toBe('BGP / 路由策略')
+    expect(bgp?.courseIds).toEqual(['l3-bgp-basics', 'l4-wan-dual-uplink'])
+    const wan = publicTopicCoverage.find((topic) => topic.id === 'wan-dual-uplink')
+    expect(wan?.label).toBe('广域 / 双出口')
+    expect(wan?.courseIds).toEqual(['l4-wan-dual-uplink'])
+    expect(publicTopicCoverage.length).toBe(18)
   })
 
   it('assertContentValid 抛出带 issues 的错误', () => {

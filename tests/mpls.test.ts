@@ -120,6 +120,12 @@ describe('MPLS L3VPN P1 审查回归', () => {
     expect(challenge.reviewStepIds).toHaveLength(2)
   })
 
+  it('实验前置条件要求独立终端/交换机与物理/协议 Up', () => {
+    const requirements = getCourse().lab.requirements.join('\n')
+    expect(requirements).toContain('独立终端或交换机')
+    expect(requirements).toContain('物理/协议 Up')
+  })
+
   it('拓扑同步 CE-B /25、CE-C .200/32 与 P-1 接 PE-1 G0/0/1', () => {
     const topology = getTopology()
     const byId = new Map(topology.nodes.map((node) => [node.id, node]))

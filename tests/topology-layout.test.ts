@@ -16,6 +16,9 @@ const EXPECTED_TOPOLOGY_IDS = [
   'topo-l3-static',
   'topo-l3-ospf',
   'topo-l4-mpls',
+  'topo-l3-bgp',
+  'topo-l4-wan',
+  'topo-l4-firewall',
   'topo-l4-ha',
   'topo-l5-trust',
   'topo-l5-vdi',
@@ -30,14 +33,21 @@ const KEY_TOPOLOGY_NODE_COUNTS: Record<string, number> = {
   'topo-l3-static': 4,
   'topo-l3-ospf': 5,
   'topo-l4-mpls': 7,
+  'topo-l3-bgp': 4,
+  'topo-l4-wan': 6,
+  'topo-l4-firewall': 6,
 }
 
-const FIVE_KEY_TOPOLOGY_IDS = [
+const PREMIUM_TOPOLOGY_IDS = [
   'topo-l1-ping',
   'topo-l2-vlan',
   'topo-l3-static',
   'topo-l3-ospf',
   'topo-l4-mpls',
+  'topo-l3-bgp',
+  'topo-l4-wan',
+  'topo-l4-firewall',
+  'topo-l4-ha',
 ]
 
 function getTopology(id: string): Topology {
@@ -80,7 +90,7 @@ function topologyBounds(topology: Topology): { width: number; height: number } {
 }
 
 describe('拓扑布局', () => {
-  it('保留 13 套既有 topologyId 且索引一致', () => {
+  it('保留 16 套 topologyId 且索引一致', () => {
     expect(topologies.map((topology) => topology.id)).toEqual([...EXPECTED_TOPOLOGY_IDS])
     topologies.forEach((topology) => {
       expect(topologyById.get(topology.id)).toBe(topology)
@@ -453,8 +463,8 @@ describe('拓扑布局', () => {
     })
   })
 
-  it('五门重点拓扑每条边标签不超过 24 字符且带备注', () => {
-    FIVE_KEY_TOPOLOGY_IDS.forEach((topologyId) => {
+  it('重点拓扑每条边标签不超过 24 字符且带备注', () => {
+    PREMIUM_TOPOLOGY_IDS.forEach((topologyId) => {
       const topology = getTopology(topologyId)
       topology.edges.forEach((edge) => {
         const label = edge.label ?? ''
@@ -465,8 +475,8 @@ describe('拓扑布局', () => {
     })
   })
 
-  it('五门重点拓扑每个节点中心都落在至少一个区域', () => {
-    FIVE_KEY_TOPOLOGY_IDS.forEach((topologyId) => {
+  it('重点拓扑每个节点中心都落在至少一个区域', () => {
+    PREMIUM_TOPOLOGY_IDS.forEach((topologyId) => {
       const topology = getTopology(topologyId)
       const zones = topology.zones ?? []
       topology.nodes.forEach((node) => {
@@ -535,5 +545,83 @@ describe('拓扑布局', () => {
       expect(zone.label).not.toContain('租户 B/C')
     })
     expect(zonePe2.label).toContain('PE-2 · 双 VRF')
+  })
+
+  it('V0.4 BGP、双出口、防火墙与 HA 拓扑地址和边同步', () => {
+    const bgp = getTopology('topo-l3-bgp')
+    expect(getNode(bgp, 'pc-a').ip).toBe('192.0.2.10/24')
+    expect(getNode(bgp, 'ent-r1').note).toContain('203.0.113.1/30')
+    expect(getNode(bgp, 'srv-b').ip).toBe('198.51.100.10/24')
+    expect(getEdge(bgp, 'bgp-r1-r2').note).toContain('203.0.113.2')
+
+    const wan = getTopology('topo-l4-wan')
+    ;['branch-r', 'isp-a', 'isp-b', 'hq-r'].forEach((nodeId) => {
+      expect(getNode(wan, nodeId)).toBeDefined()
+    })
+    ;['wan-r-ispa', 'wan-r-ispb', 'wan-ispa-hq', 'wan-ispb-hq'].forEach((edgeId) => {
+      expect(getEdge(wan, edgeId)).toBeDefined()
+    })
+    expect(getNode(wan, 'branch-r').note).toContain('203.0.113.1/30')
+    expect(getNode(wan, 'hq-r').note).toContain('203.0.113.10/30')
+    const wanAddressText = [
+      ...wan.nodes.map((node) => node.ip ?? ''),
+      ...wan.edges.map((edge) => edge.note ?? ''),
+    ].join('\n')
+    expect(wanAddressText).not.toMatch(/\b(?:10|192\.168|172\.(?:1[6-9]|2\d|3[01]))\./)
+
+    const firewall = getTopology('topo-l4-firewall')
+    const firewallZones = new Set((firewall.zones ?? []).map((zone) => zone.id))
+    ;['zone-fw-trust', 'zone-fw-dmz', 'zone-fw-untrust'].forEach((zoneId) => {
+      expect(firewallZones.has(zoneId), `缺少区域 ${zoneId}`).toBe(true)
+    })
+    ;['fw-pc-sw', 'fw-sw-fw', 'fw-fw-web', 'fw-fw-inet'].forEach((edgeId) => {
+      expect(getEdge(firewall, edgeId)).toBeDefined()
+    })
+    const fwEdge = getNode(firewall, 'fw-edge')
+    expect(fwEdge.ip).toBe('192.0.2.1/24')
+    expect(fwEdge.note).toContain('198.51.100.1')
+    expect(fwEdge.note).toContain('203.0.113.1')
+
+    const ha = getTopology('topo-l4-ha')
+    expect(ha.nodes).toHaveLength(9)
+    const extPc = getNode(ha, 'ext-pc')
+    expect(extPc.iconId).toBe('endpoint.pc')
+    expect(extPc.label).toBe('星港-外部测试主机')
+    expect(extPc.role).toBe('Untrust 外部测试端')
+    expect(extPc.ip).toBe('203.0.113.3/29')
+    expect(extPc.note).toContain('203.0.113.6')
+    expect(extPc.note).toContain('192.0.2.20')
+    const vrrpGw = getNode(ha, 'vrrp-gw')
+    expect(vrrpGw.ip).toBe('192.0.2.254/24')
+    expect(vrrpGw.role).toContain('逻辑')
+    expect(vrrpGw.role).toContain('非独立设备')
+    expect(vrrpGw.note).toContain('不是可连接')
+    expect(getNode(ha, 'fw-a').note).toContain('192.0.2.1/24')
+    expect(getNode(ha, 'fw-a').note).toContain('共享')
+    expect(getNode(ha, 'fw-b').note).toContain('192.0.2.2/24')
+    expect(getNode(ha, 'fw-b').note).toContain('preempt delay 30')
+    expect(getNode(ha, 'fw-b').note).toContain('共享')
+    ;['ha-fwa-vrrp', 'ha-fwb-vrrp', 'ha-vrrp-core'].forEach((edgeId) => {
+      expect(getEdge(ha, edgeId).kind).toBe('logical')
+    })
+    expect(getEdge(ha, 'ha-inet-ext').source).toBe('ext-pc')
+    expect(getEdge(ha, 'ha-inet-ext').target).toBe('internet')
+    expect(getEdge(ha, 'ha-inet-ext').kind).toBe('physical')
+    expect(getEdge(ha, 'ha-inet-ext').note).toContain('203.0.113.3')
+    expect(getEdge(ha, 'ha-inet-ext').note).toContain('203.0.113.6')
+    ;['ha-inet-fwa', 'ha-inet-fwb'].forEach((edgeId) => {
+      const edge = getEdge(ha, edgeId)
+      expect(edge.note).toContain('共享外网 S5700')
+      expect(edge.note).toContain('203.0.113.0/29')
+    })
+    const untrustZone = (ha.zones ?? []).find((zone) => zone.id === 'zone-untrust')
+    expect(untrustZone).toBeDefined()
+    if (untrustZone) {
+      expect(extPc.position.x).toBeGreaterThanOrEqual(untrustZone.x)
+      expect(extPc.position.x + NODE_WIDTH).toBeLessThanOrEqual(untrustZone.x + untrustZone.width)
+      expect(extPc.position.y).toBeGreaterThanOrEqual(untrustZone.y)
+      expect(extPc.position.y + NODE_HEIGHT).toBeLessThanOrEqual(untrustZone.y + untrustZone.height)
+    }
+    expect(getEdge(ha, 'ha-session-sync')).toBeDefined()
   })
 })

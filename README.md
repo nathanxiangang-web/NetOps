@@ -6,16 +6,18 @@ NetOps 是中文优先的网络拓扑学习与个人知识整理网站：用独�
 
 ## 当前状态
 
-V0.3 专业拓扑与可跟做实验版（version `0.3.0`）功能完成，Ready [PR #3](https://github.com/nathanxiangang-web/NetOps/pull/3) 已创建（OPEN、非 Draft、MERGEABLE）；P1 修正已追加到 PR #3，位于分支 `feat/netops-v0.3-topology-labs`，基线 `main` 为 `e01ff74`（V0.2 合并 commit `ef7d419`）。功能基线提交 [`fc6c61a`](https://github.com/nathanxiangang-web/NetOps/commit/fc6c61a95ab361b3fc8b84a7df078f9e36d5c9f5) 与 docs 回填 `be770ed` 的历史保留，其历史 CI [run 46166158765](https://github.com/nathanxiangang-web/NetOps/actions/runs/46166158765) 的 quality/test/browser/safety/netops-gate 全部 success；**未合并 `main`**。P1 修正提交追加之后的 head 与最新 CI checks 以 [PR #3](https://github.com/nathanxiangang-web/NetOps/pull/3) 页面为准。实际测试、截图与缺口见 [docs/DELIVERY-V0.3.md](docs/DELIVERY-V0.3.md)。
+V0.4 企业网络实战课程扩充版（version `0.4.0`）已创建 Ready PR [#4](https://github.com/nathanxiangang-web/NetOps/pull/4)，位于分支 `feat/netops-v0.4-enterprise-labs`，基线 `main` 为 `39a54d2`（V0.3 合并 commit `d2de7c4`）；功能提交 `a1aeed2`。**未合并 `main`**；PR #4 CI run [46221744236](https://github.com/nathanxiangang-web/NetOps/actions/runs/46221744236) 五道门禁（quality、test、browser、safety、netops-gate）全部成功。HA/VRRP P1 定向修正已应用，待本次补充提交；最终 head/CI 以 PR #4 页面为准。
 
-历史：V0.2 学习体验提升版（version `0.2.0`）已 squash merge 业务 commit `ef7d419`，[main CI #7](https://github.com/nathanxiangang-web/NetOps/actions/runs/46158610841) 五项成功；V0.2 细节见 [docs/DELIVERY-V0.2.md](docs/DELIVERY-V0.2.md)。V0.1 初始集成 MVP 已交付，业务合并 commit `99966c6`，[main CI #3](https://github.com/nathanxiangang-web/NetOps/actions/runs/46149000425) 成功；V0.1 细节见 [docs/DELIVERY-V0.1.md](docs/DELIVERY-V0.1.md)。
+本版实际规模：16 门已发布课程 / 16 套合成拓扑 / 96 个图解步骤 / 32 个挑战 / 6 条学习路径 / 57 个 `topicId` / 18 项公共主题；层级为 L1 2、L2 2、L3 3、L4 4、L5 5。九门达到“图即实验”内容标准，实验状态为 15 门 `guide-only` + 1 门 `verified`。测试为 Vitest 8 个文件、103 个用例，Chromium E2E 11/11；公共边界扫描 210 个文件、5 类均为 0 项。
+
+历史：V0.3 专业拓扑与可跟做实验版（version `0.3.0`）已由 [PR #3](https://github.com/nathanxiangang-web/NetOps/pull/3) 合并，业务 commit `d2de7c4`，[main CI #13](https://github.com/nathanxiangang-web/NetOps/actions/runs/46219032425) 5/5 成功；V0.3 的 13 门 / 13 套拓扑 / 78 步 / 26 挑战 / 5 路径 / 49 `topicId` / 16 公共主题为历史记录，详见 [docs/DELIVERY-V0.3.md](docs/DELIVERY-V0.3.md)。V0.2 学习体验提升版（version `0.2.0`）已 squash merge 业务 commit `ef7d419`，[main CI #7](https://github.com/nathanxiangang-web/NetOps/actions/runs/46158610841) 五项成功；V0.2 细节见 [docs/DELIVERY-V0.2.md](docs/DELIVERY-V0.2.md)。V0.1 初始集成 MVP 已交付，业务合并 commit `99966c6`，[main CI #3](https://github.com/nathanxiangang-web/NetOps/actions/runs/46149000425) 成功；V0.1 细节见 [docs/DELIVERY-V0.1.md](docs/DELIVERY-V0.1.md)。
 
 本版已实现的核心闭环：
 
 - 学习首页、课程目录、课程工作台，以及开放 L1–L5 主线与继续学习进度卡；
-- 13 套拓扑逐图手工布局：区域包裹节点、边标签避让、节点 + 区域包围盒均 `≤720×580`；
-- 五门精品课 Ping、VLAN/Trunk、静态路由、OSPF、MPLS 统一“图—设备—接口—IP—理论—配置—验证—故障”；
-- MPLS P1 修正：CE-B 使用 `198.51.100.0/25`、CE-C 增加 `198.51.100.200/32` 探测前缀，正例用明确源地址 `ping -a`，隔离证据落到 PE 双 VRF 与 VPNv4 的 RD/RT/下一跳，RT 误导入（无需本地 VPN-B VRF，最终 RIB 受优先级影响）与 LDP 故障分开验证；
+- 16 套拓扑逐图手工布局：区域包裹节点、边标签避让、节点 + 区域包围盒均 `≤720×580`；
+- 九门统一“图—设备—接口—IP—理论—配置—验证—故障”：Ping、VLAN/Trunk、静态路由、OSPF、MPLS L3VPN，加 BGP 基础、WAN 双出口、HA、防火墙/ACL；
+- 新增企业路径：静态路由 → OSPF → BGP 基础 → 双出口 → VRRP → 防火墙/ACL，路径为推荐顺序，不锁关；
 - 紧凑课程主屏：最大化拓扑、左右栏可收、右侧五页签、完成卡、对象关系卡与方向键切步；
 - 课程步骤高亮、通俗讲解与专业理论双层阅读、外部实验指导、挑战题、1–2 步关联回看、复制为个人画布；
 - 进度区分 `visitedStepIds`：浏览全部步骤才显示完成卡，只到末步显示“已到末步”；
@@ -29,15 +31,20 @@ V0.3 专业拓扑与可跟做实验版（version `0.3.0`）功能完成，Ready 
 ### 学习
 
 - **首页**：能力层级说明、继续学习进度卡与开放 L1–L5 阶梯，可直接进入任意已发布课程；支持标题/问题/topicId 搜索。
-- **课程目录**：按 L1–L5 展示 13 门已发布课程与 5 条学习路径，支持 `?level=` 层级筛选、实验状态与关键词筛选。
+- **课程目录**：按 L1–L5 展示 16 门已发布课程与 6 条学习路径，支持 `?level=` 层级筛选、实验状态与关键词筛选。
+- **企业路径**：`path-enterprise` 串联静态路由、OSPF、BGP 基础、双出口、HA 与防火墙/ACL，适合按企业边界问题顺序阅读。
 - **课程工作台**：紧凑首屏，左侧步骤导航与右侧讲解栏可收起，中间最大化只读拓扑；右侧可切换通俗讲解、专业理论、外部实验、挑战与总结；步骤切换会高亮对应节点与链路；点击节点/连线显示对象关系卡，完整接口与网段在边备注中；挑战回看只关联 1–2 个相关步骤；末步按已浏览步骤显示完成卡或“已到末步”；支持方向键切步、全屏看图与“复制为我的画布”。
-- **拓扑可读性**：13 套拓扑逐图手工布局，区域包裹节点；主画布工具栏为 0；缩放方向为“+”放大、“−”缩小；近水平短边隐藏短标签，垂直/长边保留。
+- **BGP 与路由策略**：AS 65010/65020、eBGP、`network` 依赖本地 RIB、AS_PATH/NEXT_HOP、出方向 `ip-prefix` + `route-policy` 只放行业务前缀。
+- **双出口与广域选路**：四个 AS、四条 eBGP、分支与总部各自 local-preference 200/100、主链路故障与回程切换；BFD/FRR 只作理论边界。
+- **高可用升级**：9 节点拓扑，新增外部测试主机 ext-pc `203.0.113.3/29`；VRRP vrid 10、虚拟 IP `.254`、优先级 120/100、preempt delay 30、track reduced 30；`vrrp-gw` 为逻辑虚拟网关，VIP 相关边为 logical，内外网共享 S5700 L2。跨网段正例为 ext-pc `.3` → app `.20`，同网段对照为 adm `.40` → app `.20`（不经 VIP）；故障 A（内口 G0/0/0 shutdown）与故障 B（外口 G0/0/1 shutdown 触发 track 120→90）分开执行；上游回程手工删除 `via .1` 使用 `.2`，恢复后加回 `.1` 并双向验证；AR 无状态与状态化会话分开说明。
+- **防火墙与 ACL**：Trust/DMZ/Untrust 三域、三条 permit + 置底 deny-all、有状态回程、同域交换机 ACL 对照。
+- **拓扑可读性**：16 套拓扑逐图手工布局，区域包裹节点；主画布工具栏为 0；缩放方向为“+”放大、“−”缩小；近水平短边隐藏短标签，垂直/长边保留。
 - **移动端**：390 px 下拓扑/讲解分屏切换，无横向溢出；复杂拓扑通过平移与“聚焦本步”保持可读，不强行把全部节点塞进一屏。
 
 ### 自由画布
 
 - 19 个本地蓝色设备图标，按类别检索；
-- 拖拽或点击放置，节点拖动、手动连线、节点/连线/画布属性与备注；
+- 拖拽或点击放置，节点拖动、手动连线、节点/属性与备注；
 - 撤销/重做（最多 30 步）、本地自动保存与手动保存；
 - 路由离开前强制保存与 `beforeunload` 离开守卫；保存失败 banner 与重试；
 - 多画布列表、重命名、复制、删除确认；
@@ -91,6 +98,7 @@ npm run preview -- --port 8080 --strictPort
 路由使用 hash 模式（`createWebHashHistory`），深链形如：
 
 - `/#/learn/l1-ping-path`
+- `/#/learn/l3-bgp-basics`
 - `/#/canvas/canvas-...`
 - `/#/notes`
 
@@ -98,14 +106,14 @@ npm run preview -- --port 8080 --strictPort
 
 ## 校验命令
 
-以下命令均在 `repo/` 目录执行，且已在当前工作区实际运行：
+以下命令均在 `repo/` 目录执行：
 
 | 命令 | 作用 |
 | --- | --- |
 | `npm run lint` | ESLint，零警告 |
 | `npm run typecheck` | `vue-tsc --noEmit` 类型检查 |
-| `npm run test` | Vitest 单元测试（7 个文件、93 个用例） |
-| `npm run test:e2e` | Playwright + Chromium 端到端测试（10 个用例） |
+| `npm run test` | Vitest 单元测试（8 个文件、103 个用例） |
+| `npm run test:e2e` | Playwright + Chromium 端到端测试（11 个用例） |
 | `npm run build` | 类型检查并生成 `dist/` |
 | `npm run verify` | 依次执行 lint、typecheck、test、build |
 | `npm run check:boundary` | 公共边界检查：敏感词、私有地址、SVG 危险内容、凭据与参考素材路径 |
@@ -143,23 +151,31 @@ repo/
 
 ## 已知限制
 
-- **课程与拓扑是 13 门、13 套合成拓扑，不是 27 张原图的一一对应**；知识矩阵是聚合覆盖，不是逐图映射，也不声称 HCIE 全覆盖。
-- **其余 8 门未按五门标准完全统一**：`l1-read-topology`、`l2-loop-stp`、`l4-ha-security`、`l5-zero-trust`、`l5-cloud-desktop`、`l5-observability`、`l5-data-continuity`、`l5-signature` 仍存在示意地址与实验地址并存，页面已加“机制示意、实验地址以列表为准”的说明。
-- **VLAN 1280 节点偏窄**：1280×800 下 VLAN 节点宽 107.9px，是五门主课中最窄；可读但仍有优化空间。
+- **课程与拓扑是 16 门、16 套合成拓扑，不是 27 张原图的一一对应**；知识矩阵是聚合覆盖，不是逐图映射，也不声称 HCIE 全覆盖。
+- **四门 V0.4 课程为 `guide-only`**：`l3-bgp-basics`、`l4-wan-dual-uplink`、`l4-ha-security`、`l4-firewall-acl` 均为教学指导，未在 eNSP/EVE-NG 实机执行。
+- **WAN 未配置 BFD/FRR**：只在专业理论说明前置条件与适用边界，不写毫秒级收敛，不声称生产 SLA。
+- **HA 本实验手工切换上游回程**：VRRP 只保护虚拟网关；上游静态回程需手工删 `via .1` 用 `.2`、恢复后加回 `.1`；自动路由联动未配置；状态化会话需另测，AR 无状态转发不能证明会话保持。
+- **Firewall 命令受镜像版本影响**：`display security-policy`、会话表字段与规则移动命令以合法镜像版本支持为准。
+- **旧 8 门仍有示意差异**：`l1-read-topology`、`l2-loop-stp`、`l5-zero-trust`、`l5-cloud-desktop`、`l5-observability`、`l5-data-continuity`、`l5-signature` 及未完全对齐的旧课仍保留“机制示意、实验地址以列表为准”的说明。
+- **VLAN 1280 节点偏窄**：1280×800 下 VLAN 节点宽 107.9px；BGP 1280 为 112.39px、Firewall 1280 为 115.6px、WAN 390 为 117.6px，均可读但仍可继续优化。
 - **移动端需要平移/聚焦**：390px 下复杂拓扑不强行塞进一屏，需平移或点击“聚焦本步”；未做完整移动端编辑。
 - **水平短边标签隐藏**：近水平短边不显示标签，完整接口/网段需点击边查看。
 - **E2E 仅 Chromium**：未覆盖 Firefox/WebKit；未做 5 人真实试学，无学习效果数据。
-- **实验状态**：12 门 `guide-only` + 1 门 `verified`；唯一 `verified` 为 `l5-signature` 的 OpenSSL 3.0.13 隔离记录（2026-11-28），V0.3 未运行 eNSP/EVE-NG，未新增实机验证。
-- **图标许可文本未随附**：19 个图标与 `iconId` 未更换，V0.3 不因普通教学图标许可文本返工；授权状态按 [docs/ASSETS.md](docs/ASSETS.md) 记录。
-- **V0.3 未合并 `main`**：功能基线 `fc6c61a`/`be770ed` 历史保留，P1 修正已追加，PR #3 为 OPEN、非 Draft、MERGEABLE；最新 head 与 checks 以 PR 页面为准。
+- **实验状态**：15 门 `guide-only` + 1 门 `verified`；唯一 `verified` 为 `l5-signature` 的 OpenSSL 3.0.13 隔离记录（2026-11-28），V0.4 未运行 eNSP/EVE-NG，未新增实机验证。
+- **图标许可文本未随附**：19 个图标与 `iconId` 未更换，V0.4 不因普通教学图标许可文本返工；授权状态按 [docs/ASSETS.md](docs/ASSETS.md) 记录。
+- **V0.4 未合并 `main`**：[PR #4](https://github.com/nathanxiangang-web/NetOps/pull/4) 已创建，状态 OPEN、非 Draft、MERGEABLE，但尚未合并；docs 回填提交后最新 head 与 checks 以 PR #4 页面为准。
 
 ## 文档入口
 
 - [docs/ASSETS.md](docs/ASSETS.md)：图标来源、授权状态与替换流程
-- [docs/CONTENT-MAP.md](docs/CONTENT-MAP.md)：课程地图、主题覆盖与内容缺口
-- [docs/CONTENT-REVIEW-V0.3.md](docs/CONTENT-REVIEW-V0.3.md)：V0.3 五门统一、13 套布局、8 门差异、26 挑战统计与进度语义
-- [docs/DELIVERY-V0.3.md](docs/DELIVERY-V0.3.md)：V0.3 交付、测试、截图、实机状态与回退
-- [docs/KNOWLEDGE-MATRIX-V0.3.md](docs/KNOWLEDGE-MATRIX-V0.3.md)：27 份解析聚合覆盖与下一轮候选
+- [docs/CONTENT-MAP.md](docs/CONTENT-MAP.md)：V0.4 课程地图、6 条路径、18 项公共主题与内容缺口
+- [docs/CONTENT-REVIEW-V0.4.md](docs/CONTENT-REVIEW-V0.4.md)：V0.4 四门校订、BGP/WAN/HA/Firewall 关键边界、MPLS 补记
+- [docs/DELIVERY-V0.4.md](docs/DELIVERY-V0.4.md)：V0.4 交付、前后数量、测试、截图、实机状态与回退
+- [docs/KNOWLEDGE-MATRIX-V0.4.md](docs/KNOWLEDGE-MATRIX-V0.4.md)：27 份解析聚合覆盖、V0.4 关闭项与仍开放候选
+- [docs/V0.4-PLAN.md](docs/V0.4-PLAN.md)：V0.4 企业网络实战课程扩充计划
+- [docs/CONTENT-REVIEW-V0.3.md](docs/CONTENT-REVIEW-V0.3.md)：V0.3 五门统一、13 套布局、8 门差异与 26 挑战统计（历史）
+- [docs/DELIVERY-V0.3.md](docs/DELIVERY-V0.3.md)：V0.3 交付、测试、截图与回退（历史）
+- [docs/KNOWLEDGE-MATRIX-V0.3.md](docs/KNOWLEDGE-MATRIX-V0.3.md)：V0.3 知识矩阵（历史）
 - [docs/CONTENT-REVIEW-V0.2.md](docs/CONTENT-REVIEW-V0.2.md)：V0.2 的 13 门课程校订记录（历史）
 - [docs/DELIVERY-V0.2.md](docs/DELIVERY-V0.2.md)：V0.2 交付、测试、截图与回退（历史）
 - [docs/DELIVERY-V0.1.md](docs/DELIVERY-V0.1.md)：V0.1 交付、测试、部署与回退（历史）
@@ -167,7 +183,7 @@ repo/
 - [蓝图.md](蓝图.md)：V0.1 实施范围
 - [AGENTS.md](AGENTS.md)：协作约定
 - [docs/PROJECT-STATE.md](docs/PROJECT-STATE.md)：项目进度唯一状态源
-- [PR #3](https://github.com/nathanxiangang-web/NetOps/pull/3)：V0.3 Ready PR（OPEN、非 Draft、MERGEABLE，未合并）
-- [CI run 46166158765](https://github.com/nathanxiangang-web/NetOps/actions/runs/46166158765)：功能基线与 docs 回填的历史 CI（quality/test/browser/safety/netops-gate 全 success）；P1 修正最新 checks 见 [PR #3](https://github.com/nathanxiangang-web/NetOps/pull/3)
-- [PR #2](https://github.com/nathanxiangang-web/NetOps/pull/2)：V0.2 Ready PR（历史，已合并）
-- [CI run 46152535360](https://github.com/nathanxiangang-web/NetOps/actions/runs/46152535360)：V0.2 PR CI（历史）
+- [PR #4](https://github.com/nathanxiangang-web/NetOps/pull/4)：V0.4 Ready PR（OPEN、MERGEABLE，未合并）
+- [PR CI run 46221744236](https://github.com/nathanxiangang-web/NetOps/actions/runs/46221744236)：V0.4 PR 五道门禁全 success
+- [PR #3](https://github.com/nathanxiangang-web/NetOps/pull/3)：V0.3 已合并 PR（历史）
+- [main CI #13](https://github.com/nathanxiangang-web/NetOps/actions/runs/46219032425)：V0.3 合并后 main CI（历史，5/5 成功）

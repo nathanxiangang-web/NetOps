@@ -1,11 +1,18 @@
 import type { Course, CourseLevel, LearningPath, Topology } from '@/domain/types'
 import { advancedCourses } from './courses/advanced'
+import { enterpriseCoreCourses } from './courses/enterprise-core'
+import { enterpriseSecurityCourses } from './courses/enterprise-security'
 import { foundationCourses } from './courses/foundation'
 import { topologies as topologyContent } from './topologies'
 
 const LEVEL_ORDER: CourseLevel[] = ['L1', 'L2', 'L3', 'L4', 'L5']
 
-const allCourses: Course[] = [...foundationCourses, ...advancedCourses]
+const allCourses: Course[] = [
+  ...foundationCourses,
+  ...advancedCourses,
+  ...enterpriseCoreCourses,
+  ...enterpriseSecurityCourses,
+]
 const sourceOrder = new Map(allCourses.map((course, index) => [course.id, index]))
 
 export const courses: Course[] = [...allCourses].sort((left, right) => {
@@ -52,6 +59,20 @@ export const learningPaths: LearningPath[] = [
     description: '把云桌面、跨域数据交换与灾备放进业务连续性视角，理解依赖与恢复目标。',
     courseIds: ['l5-cloud-desktop', 'l5-data-continuity'],
   },
+  {
+    id: 'path-enterprise',
+    title: '企业实战：选路、双出口与边界',
+    description:
+      '从静态与 OSPF 打通三层，到 BGP 与路由策略形成四段选路；再走双出口主备、VRRP 网关与安全域 ACL，按控制面、数据面与业务面逐段取证。',
+    courseIds: [
+      'l3-static-return',
+      'l3-ospf-convergence',
+      'l3-bgp-basics',
+      'l4-wan-dual-uplink',
+      'l4-ha-security',
+      'l4-firewall-acl',
+    ],
+  },
 ]
 
 export interface LevelMeta {
@@ -73,12 +94,12 @@ export const levelMeta: Record<CourseLevel, LevelMeta> = {
   },
   L3: {
     short: '三层互联',
-    description: '用静态路由和 OSPF 建立网段互通，分清去程、回程与最长前缀匹配。',
+    description: '用静态路由、OSPF 与 BGP 建立网段互通，分清去程、回程、network 依赖与最长前缀匹配。',
     accent: '#34d399',
   },
   L4: {
     short: '高级互联与可靠性',
-    description: '把 MPLS L3VPN 的多租户隔离与双机安全边界的高可用放进骨干视角。',
+    description: '把 MPLS L3VPN 多租户隔离、双出口主备、VRRP 网关与安全域 ACL 放进骨干视角。',
     accent: '#f59e0b',
   },
   L5: {
@@ -124,9 +145,15 @@ export const publicTopicCoverage: PublicTopicCoverage[] = [
   { id: 'ip-arp', label: 'IP / ARP', courseIds: ['l1-ping-path'] },
   { id: 'static-routing', label: '静态路由', courseIds: ['l3-static-return'] },
   { id: 'ospf', label: 'OSPF', courseIds: ['l3-ospf-convergence'] },
+  { id: 'bgp', label: 'BGP / 路由策略', courseIds: ['l3-bgp-basics', 'l4-wan-dual-uplink'] },
+  { id: 'wan-dual-uplink', label: '广域 / 双出口', courseIds: ['l4-wan-dual-uplink'] },
   { id: 'mpls-l3vpn', label: 'MPLS L3VPN', courseIds: ['l4-mpls-vpn'] },
   { id: 'high-availability', label: '高可用', courseIds: ['l4-ha-security'] },
-  { id: 'security-zone-acl', label: '安全域 / ACL', courseIds: ['l4-ha-security', 'l5-zero-trust'] },
+  {
+    id: 'security-zone-acl',
+    label: '安全域 / ACL',
+    courseIds: ['l4-firewall-acl', 'l4-ha-security', 'l5-zero-trust'],
+  },
   { id: 'identity-zero-trust', label: '身份与零信任', courseIds: ['l5-zero-trust', 'l5-cloud-desktop'] },
   { id: 'pki-signature', label: 'PKI / 签名', courseIds: ['l5-signature'] },
   {
