@@ -558,6 +558,25 @@ test('V0.4 企业路径与新课程', async ({ page }) => {
     )
   }
 
+  await page.goto('/#/learn/l4-ha-security')
+  await expect(page.locator('h1.course-title')).toContainText('主设备')
+  await page.getByRole('tab', { name: '外部实验' }).click()
+  const haDetail = page.locator('.detail-panel')
+  await expect(haDetail).toContainText('203.0.113.3/29')
+  await expect(haDetail).toContainText('192.0.2.20/24')
+  await expect(haDetail).toContainText('同网段对照')
+  await expect(haDetail).toContainText('G0/0/0')
+  await expect(haDetail).toContainText('G0/0/1')
+  await expect(haDetail).toContainText('Track')
+  await expect(haDetail).toContainText('手工删除 via .1')
+  await expect(haDetail).not.toContainText('AR 同步 TCP')
+
+  await page.getByRole('tab', { name: '挑战' }).click()
+  const haChallenges = page.locator('.challenge-card')
+  await expect(haChallenges).toHaveCount(2)
+  await expect(haChallenges.nth(1).locator('.challenge-kind')).toContainText('开放题')
+  await expect(haChallenges.nth(1).locator('.challenge-option')).toHaveCount(0)
+
   expect(external, `页面不应访问外部网络：${external.join(', ')}`).toEqual([])
 })
 

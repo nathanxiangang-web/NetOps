@@ -6,9 +6,9 @@ NetOps 是中文优先的网络拓扑学习与个人知识整理网站：用独�
 
 ## 当前状态
 
-V0.4 企业网络实战课程扩充版（version `0.4.0`）已创建 Ready PR [#4](https://github.com/nathanxiangang-web/NetOps/pull/4)，位于分支 `feat/netops-v0.4-enterprise-labs`，基线 `main` 为 `39a54d2`（V0.3 合并 commit `d2de7c4`）；功能提交 `a1aeed2`。**未合并 `main`**；PR #4 CI run [46221744236](https://github.com/nathanxiangang-web/NetOps/actions/runs/46221744236) 五道门禁（quality、test、browser、safety、netops-gate）全部成功。docs 回填后最新 head 与 checks 以 PR #4 页面为准。
+V0.4 企业网络实战课程扩充版（version `0.4.0`）已创建 Ready PR [#4](https://github.com/nathanxiangang-web/NetOps/pull/4)，位于分支 `feat/netops-v0.4-enterprise-labs`，基线 `main` 为 `39a54d2`（V0.3 合并 commit `d2de7c4`）；功能提交 `a1aeed2`。**未合并 `main`**；PR #4 CI run [46221744236](https://github.com/nathanxiangang-web/NetOps/actions/runs/46221744236) 五道门禁（quality、test、browser、safety、netops-gate）全部成功。HA/VRRP P1 定向修正已应用，待本次补充提交；最终 head/CI 以 PR #4 页面为准。
 
-本版实际规模：16 门已发布课程 / 16 套合成拓扑 / 96 个图解步骤 / 32 个挑战 / 6 条学习路径 / 57 个 `topicId` / 18 项公共主题；层级为 L1 2、L2 2、L3 3、L4 4、L5 5。九门达到“图即实验”内容标准，实验状态为 15 门 `guide-only` + 1 门 `verified`。测试为 Vitest 7 个文件、96 个用例，Chromium E2E 11/11；公共边界扫描 209 个文件、5 类均为 0 项。
+本版实际规模：16 门已发布课程 / 16 套合成拓扑 / 96 个图解步骤 / 32 个挑战 / 6 条学习路径 / 57 个 `topicId` / 18 项公共主题；层级为 L1 2、L2 2、L3 3、L4 4、L5 5。九门达到“图即实验”内容标准，实验状态为 15 门 `guide-only` + 1 门 `verified`。测试为 Vitest 8 个文件、103 个用例，Chromium E2E 11/11；公共边界扫描 210 个文件、5 类均为 0 项。
 
 历史：V0.3 专业拓扑与可跟做实验版（version `0.3.0`）已由 [PR #3](https://github.com/nathanxiangang-web/NetOps/pull/3) 合并，业务 commit `d2de7c4`，[main CI #13](https://github.com/nathanxiangang-web/NetOps/actions/runs/46219032425) 5/5 成功；V0.3 的 13 门 / 13 套拓扑 / 78 步 / 26 挑战 / 5 路径 / 49 `topicId` / 16 公共主题为历史记录，详见 [docs/DELIVERY-V0.3.md](docs/DELIVERY-V0.3.md)。V0.2 学习体验提升版（version `0.2.0`）已 squash merge 业务 commit `ef7d419`，[main CI #7](https://github.com/nathanxiangang-web/NetOps/actions/runs/46158610841) 五项成功；V0.2 细节见 [docs/DELIVERY-V0.2.md](docs/DELIVERY-V0.2.md)。V0.1 初始集成 MVP 已交付，业务合并 commit `99966c6`，[main CI #3](https://github.com/nathanxiangang-web/NetOps/actions/runs/46149000425) 成功；V0.1 细节见 [docs/DELIVERY-V0.1.md](docs/DELIVERY-V0.1.md)。
 
@@ -36,7 +36,7 @@ V0.4 企业网络实战课程扩充版（version `0.4.0`）已创建 Ready PR [#
 - **课程工作台**：紧凑首屏，左侧步骤导航与右侧讲解栏可收起，中间最大化只读拓扑；右侧可切换通俗讲解、专业理论、外部实验、挑战与总结；步骤切换会高亮对应节点与链路；点击节点/连线显示对象关系卡，完整接口与网段在边备注中；挑战回看只关联 1–2 个相关步骤；末步按已浏览步骤显示完成卡或“已到末步”；支持方向键切步、全屏看图与“复制为我的画布”。
 - **BGP 与路由策略**：AS 65010/65020、eBGP、`network` 依赖本地 RIB、AS_PATH/NEXT_HOP、出方向 `ip-prefix` + `route-policy` 只放行业务前缀。
 - **双出口与广域选路**：四个 AS、四条 eBGP、分支与总部各自 local-preference 200/100、主链路故障与回程切换；BFD/FRR 只作理论边界。
-- **高可用升级**：VRRP vrid 10、虚拟 IP `.254`、优先级 120/100、preempt delay 30、track reduced 30；VRRP 网关与会话同步分开讲。
+- **高可用升级**：9 节点拓扑，新增外部测试主机 ext-pc `203.0.113.3/29`；VRRP vrid 10、虚拟 IP `.254`、优先级 120/100、preempt delay 30、track reduced 30；`vrrp-gw` 为逻辑虚拟网关，VIP 相关边为 logical，内外网共享 S5700 L2。跨网段正例为 ext-pc `.3` → app `.20`，同网段对照为 adm `.40` → app `.20`（不经 VIP）；故障 A（内口 G0/0/0 shutdown）与故障 B（外口 G0/0/1 shutdown 触发 track 120→90）分开执行；上游回程手工删除 `via .1` 使用 `.2`，恢复后加回 `.1` 并双向验证；AR 无状态与状态化会话分开说明。
 - **防火墙与 ACL**：Trust/DMZ/Untrust 三域、三条 permit + 置底 deny-all、有状态回程、同域交换机 ACL 对照。
 - **拓扑可读性**：16 套拓扑逐图手工布局，区域包裹节点；主画布工具栏为 0；缩放方向为“+”放大、“−”缩小；近水平短边隐藏短标签，垂直/长边保留。
 - **移动端**：390 px 下拓扑/讲解分屏切换，无横向溢出；复杂拓扑通过平移与“聚焦本步”保持可读，不强行把全部节点塞进一屏。
@@ -112,7 +112,7 @@ npm run preview -- --port 8080 --strictPort
 | --- | --- |
 | `npm run lint` | ESLint，零警告 |
 | `npm run typecheck` | `vue-tsc --noEmit` 类型检查 |
-| `npm run test` | Vitest 单元测试（7 个文件、96 个用例） |
+| `npm run test` | Vitest 单元测试（8 个文件、103 个用例） |
 | `npm run test:e2e` | Playwright + Chromium 端到端测试（11 个用例） |
 | `npm run build` | 类型检查并生成 `dist/` |
 | `npm run verify` | 依次执行 lint、typecheck、test、build |
@@ -154,7 +154,7 @@ repo/
 - **课程与拓扑是 16 门、16 套合成拓扑，不是 27 张原图的一一对应**；知识矩阵是聚合覆盖，不是逐图映射，也不声称 HCIE 全覆盖。
 - **四门 V0.4 课程为 `guide-only`**：`l3-bgp-basics`、`l4-wan-dual-uplink`、`l4-ha-security`、`l4-firewall-acl` 均为教学指导，未在 eNSP/EVE-NG 实机执行。
 - **WAN 未配置 BFD/FRR**：只在专业理论说明前置条件与适用边界，不写毫秒级收敛，不声称生产 SLA。
-- **HA 会话同步与上游自动回程需额外机制**：VRRP 只保护虚拟网关，不能同步 TCP；会话同步独立于 VRRP；上游自动 HA 需要路由联动，不能声称由 VRRP 自动完成。
+- **HA 本实验手工切换上游回程**：VRRP 只保护虚拟网关；上游静态回程需手工删 `via .1` 用 `.2`、恢复后加回 `.1`；自动路由联动未配置；状态化会话需另测，AR 无状态转发不能证明会话保持。
 - **Firewall 命令受镜像版本影响**：`display security-policy`、会话表字段与规则移动命令以合法镜像版本支持为准。
 - **旧 8 门仍有示意差异**：`l1-read-topology`、`l2-loop-stp`、`l5-zero-trust`、`l5-cloud-desktop`、`l5-observability`、`l5-data-continuity`、`l5-signature` 及未完全对齐的旧课仍保留“机制示意、实验地址以列表为准”的说明。
 - **VLAN 1280 节点偏窄**：1280×800 下 VLAN 节点宽 107.9px；BGP 1280 为 112.39px、Firewall 1280 为 115.6px、WAN 390 为 117.6px，均可读但仍可继续优化。
