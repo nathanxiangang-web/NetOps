@@ -14,11 +14,13 @@ const EXPECTED_TOPOLOGY_IDS = [
   'topo-l2-vlan',
   'topo-l2-loop',
   'topo-l3-static',
+  'topo-l3-ipv6',
   'topo-l3-ospf',
   'topo-l4-mpls',
   'topo-l3-bgp',
   'topo-l4-wan',
   'topo-l4-firewall',
+  'topo-l4-management',
   'topo-l4-ha',
   'topo-l5-trust',
   'topo-l5-vdi',
@@ -30,24 +32,32 @@ const EXPECTED_TOPOLOGY_IDS = [
 const KEY_TOPOLOGY_NODE_COUNTS: Record<string, number> = {
   'topo-l1-ping': 6,
   'topo-l2-vlan': 7,
+  'topo-l2-loop': 6,
   'topo-l3-static': 4,
+  'topo-l3-ipv6': 4,
   'topo-l3-ospf': 5,
   'topo-l4-mpls': 7,
   'topo-l3-bgp': 4,
   'topo-l4-wan': 6,
   'topo-l4-firewall': 6,
+  'topo-l4-management': 6,
+  'topo-l5-observability': 7,
 }
 
 const PREMIUM_TOPOLOGY_IDS = [
   'topo-l1-ping',
   'topo-l2-vlan',
+  'topo-l2-loop',
   'topo-l3-static',
+  'topo-l3-ipv6',
   'topo-l3-ospf',
   'topo-l4-mpls',
   'topo-l3-bgp',
   'topo-l4-wan',
   'topo-l4-firewall',
+  'topo-l4-management',
   'topo-l4-ha',
+  'topo-l5-observability',
 ]
 
 function getTopology(id: string): Topology {
@@ -90,14 +100,14 @@ function topologyBounds(topology: Topology): { width: number; height: number } {
 }
 
 describe('拓扑布局', () => {
-  it('保留 16 套 topologyId 且索引一致', () => {
+  it('保留 18 套 topologyId 且索引一致', () => {
     expect(topologies.map((topology) => topology.id)).toEqual([...EXPECTED_TOPOLOGY_IDS])
     topologies.forEach((topology) => {
       expect(topologyById.get(topology.id)).toBe(topology)
     })
   })
 
-  it('节点 ID 唯一、连线引用存在、五门重点节点数量符合预期', () => {
+  it('节点 ID 唯一、连线引用存在、十三门重点节点数量符合预期', () => {
     topologies.forEach((topology) => {
       const nodeIds = topology.nodes.map((node) => node.id)
       expect(new Set(nodeIds).size, `${topology.id} 节点 ID 重复`).toBe(nodeIds.length)
@@ -142,7 +152,8 @@ describe('拓扑布局', () => {
       expect(topology.zones?.length ?? 0, `${topology.id} 缺少区域`).toBeGreaterThanOrEqual(1)
     })
     Object.keys(KEY_TOPOLOGY_NODE_COUNTS).forEach((topologyId) => {
-      expect(getTopology(topologyId).zones?.length ?? 0, `${topologyId} 重点区域数量`).toBeGreaterThanOrEqual(2)
+      const minZones = topologyId === 'topo-l2-loop' ? 1 : 2
+      expect(getTopology(topologyId).zones?.length ?? 0, `${topologyId} 重点区域数量`).toBeGreaterThanOrEqual(minZones)
     })
   })
 
@@ -623,5 +634,111 @@ describe('拓扑布局', () => {
       expect(extPc.position.y + NODE_HEIGHT).toBeLessThanOrEqual(untrustZone.y + untrustZone.height)
     }
     expect(getEdge(ha, 'ha-session-sync')).toBeDefined()
+  })
+
+  it('V0.5 STP 拓扑地址、根桥优先级、Trunk 与环路边同步', () => {
+    const topology = getTopology('topo-l2-loop')
+    expect(topology.nodes).toHaveLength(6)
+    expect(getNode(topology, 'pc-1').ip).toBe('192.0.2.10/24')
+    expect(getNode(topology, 'pc-2').ip).toBe('192.0.2.20/24')
+    expect(getNode(topology, 'mgmt').ip).toBe('198.51.100.100/24')
+    const root = getNode(topology, 'sw-a')
+    expect(root.role).toContain('RSTP 根桥')
+    expect(root.note).toContain('priority 4096')
+    expect(getNode(topology, 'sw-b').note).toContain('root forwarding')
+    expect(getNode(topology, 'sw-c').note).toContain('alternate discarding')
+    ;['loop-ab', 'loop-bc', 'loop-ca'].forEach((edgeId) => {
+      expect(getEdge(topology, edgeId).note).toContain('VLAN10/99')
+    })
+    ;['loop-pc1', 'loop-pc2', 'loop-mgmt'].forEach((edgeId) => {
+      expect(getEdge(topology, edgeId)).toBeDefined()
+    })
+    expect(topology.zones ?? []).toHaveLength(1)
+  })
+
+  it('V0.5 IPv6 双栈拓扑地址、/64 前缀与三条边同步', () => {
+    const topology = getTopology('topo-l3-ipv6')
+    expect(topology.nodes).toHaveLength(4)
+    expect(getNode(topology, 'pc-a').ip).toContain('2001:db8:10::10/64')
+    expect(getNode(topology, 'r-a').note).toContain('2001:db8:12::1/64')
+    expect(getNode(topology, 'r-b').ip).toContain('2001:db8:12::2/64')
+    expect(getNode(topology, 'srv-b').ip).toContain('2001:db8:20::10/64')
+    expect(getNode(topology, 'pc-a').ip).toContain('192.0.2.10/24')
+    expect(getNode(topology, 'srv-b').ip).toContain('198.51.100.10/24')
+    expect(getEdge(topology, 'ipv6-ra-rb').note).toContain('2001:db8:12::/64')
+    ;['ipv6-pc-ra', 'ipv6-ra-rb', 'ipv6-rb-srv'].forEach((edgeId) => {
+      expect(getEdge(topology, edgeId)).toBeDefined()
+    })
+    expect(topology.zones ?? []).toHaveLength(2)
+  })
+
+  it('V0.5 管理面拓扑地址、业务正例边与管理链路边同步', () => {
+    const topology = getTopology('topo-l4-management')
+    expect(topology.nodes).toHaveLength(6)
+    expect(getNode(topology, 'mgmt-pc').ip).toBe('203.0.113.10/24')
+    expect(getNode(topology, 'collector').ip).toBe('203.0.113.20/24')
+    expect(getNode(topology, 'core-sw').ip).toContain('203.0.113.2/24')
+    expect(getNode(topology, 'core-sw').ip).toContain('192.0.2.1/24')
+    expect(getNode(topology, 'edge-r').ip).toBe('203.0.113.1/24')
+    expect(getNode(topology, 'user-pc').ip).toBe('192.0.2.10/24')
+    expect(getNode(topology, 'app-srv').ip).toBe('192.0.2.20/24')
+    ;['mgmt-core', 'collector-core', 'core-edge-mgmt'].forEach((edgeId) => {
+      expect(getEdge(topology, edgeId)).toBeDefined()
+    })
+    expect(getEdge(topology, 'collector-core').note).toContain('UDP 161')
+    expect(getEdge(topology, 'collector-core').note).toContain('UDP 162')
+    expect(topology.zones ?? []).toHaveLength(2)
+  })
+
+  it('V0.5 旁路观测拓扑 7 节点、镜像源与方向、观测地址同步', () => {
+    const topology = getTopology('topo-l5-observability')
+    expect(topology.nodes).toHaveLength(7)
+    expect(topology.nodes.map((node) => node.id)).toEqual([
+      'user-pc',
+      'sw-access',
+      'fw',
+      'app',
+      'mirror',
+      'collector',
+      'siem',
+    ])
+    expect(getNode(topology, 'user-pc').ip).toBe('192.0.2.10/24')
+    expect(getNode(topology, 'mirror').ip).toBe('203.0.113.10/24')
+    expect(getNode(topology, 'collector').ip).toBe('203.0.113.20/24')
+    expect(getNode(topology, 'siem').ip).toBe('203.0.113.30/24')
+    const sw = getNode(topology, 'sw-access')
+    expect(sw.note).toContain('G0/0/1')
+    expect(sw.note).toContain('G0/0/23')
+    const mirrorEdge = getEdge(topology, 'obs-sw-mirror')
+    expect(mirrorEdge.kind).toBe('mirror')
+    expect(mirrorEdge.direction).toBe('forward')
+    expect(mirrorEdge.note).toContain('源/双向')
+    expect(mirrorEdge.note).toContain('G0/0/1')
+    expect(mirrorEdge.note).toContain('G0/0/23')
+    expect(topology.zones ?? []).toHaveLength(3)
+  })
+
+  it('V0.5 安全与可靠性文案：HA 回程、WAN 故障聚焦 B、防火墙测试服务', () => {
+    const ha = getTopology('topo-l4-ha')
+    const extPc = getNode(ha, 'ext-pc')
+    expect(extPc.note).toContain('回程可直接到 ext-pc .3')
+    expect(extPc.note).toContain('upstream .6 不必然在回程路径')
+    expect(getNode(ha, 'fw-a').note).toContain('不强制经过 core-sw')
+    expect(ha.assumptions.join('\n')).toContain('不强制经过 core-sw')
+
+    const wanCourse = courseById.get('l4-wan-dual-uplink')
+    expect(wanCourse, '缺少双出口课程').toBeDefined()
+    const failureStep = wanCourse?.steps.find((step) => step.id === 'wan-step-failure')
+    expect(failureStep, '缺少 wan-step-failure').toBeDefined()
+    expect(failureStep?.focusNodeIds).toEqual(['branch-r', 'isp-b', 'hq-r', 'app-srv'])
+    expect(failureStep?.focusNodeIds).not.toContain('isp-a')
+    expect(failureStep?.plainText).toContain('B 备路径')
+    expect(failureStep?.professionalText).toContain('实际业务路径是高亮的 B')
+
+    const firewall = courseById.get('l4-firewall-acl')
+    expect(firewall, '缺少防火墙课程').toBeDefined()
+    const requirements = firewall?.lab.requirements.join('\n') ?? ''
+    expect(requirements).toContain('测试服务准备')
+    expect(requirements).toContain('新建连接')
   })
 })

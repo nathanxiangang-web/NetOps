@@ -1,0 +1,31 @@
+NetOps V0.5 supplemental Linux IPv6 loopback check
+date: 2026-11-29
+scope: local loopback only; NOT the eNSP two-router NDP/static-route lab
+host kernel: Linux 7.0.0-44-generic
+python: Python 3.12.3
+
+$ ip -6 addr show lo
+1: lo: <LOOPBACK,UP,LOWER_UP> mtu 65536 qdisc noqueue state UNKNOWN group default qlen 1000
+    inet6 ::1/128 scope host noprefixroute 
+       valid_lft forever preferred_lft forever
+
+$ ping6 -c 3 ::1
+PING ::1 (::1) 56 data bytes
+64 bytes from ::1: icmp_seq=1 ttl=64 time=0.020 ms
+64 bytes from ::1: icmp_seq=2 ttl=64 time=0.025 ms
+64 bytes from ::1: icmp_seq=3 ttl=64 time=0.020 ms
+
+--- ::1 ping statistics ---
+3 packets transmitted, 3 received, 0% packet loss, time 2028ms
+rtt min/avg/max/mdev = 0.020/0.021/0.025/0.002 ms
+
+$ python3 -m http.server 8765 --bind ::1 (background)
+$ curl --noproxy "*" -g -sS -o /dev/null -w "%{http_code}\\n" "http://[::1]:8765/"
+200
+
+$ command -v snmpd snmpget snmpwalk (SNMP full lab availability)
+snmpd: not-installed
+snmpget: not-installed
+snmpwalk: not-installed
+
+conclusion: local IPv6 stack/socket/HTTP loopback works. The course NDP/RA/SLAAC/two-router lab remains guide-only because eNSP/EVE-NG is unavailable.

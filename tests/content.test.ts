@@ -27,13 +27,13 @@ describe('内容聚合与校验', () => {
 
   it('课程、拓扑与实验数量满足交付要求', () => {
     const published = courses.filter((course) => course.publicationStatus === 'published')
-    expect(courses.length).toBe(16)
-    expect(published.length).toBe(16)
-    expect(topologies.length).toBe(16)
+    expect(courses.length).toBe(18)
+    expect(published.length).toBe(18)
+    expect(topologies.length).toBe(18)
     published.forEach((course) => {
       expect(course.steps.length).toBeGreaterThanOrEqual(6)
     })
-    expect(contentStats.guideOnlyLabCount).toBe(15)
+    expect(contentStats.guideOnlyLabCount).toBe(17)
     expect(contentStats.verifiedLabCount).toBe(1)
     expect(contentStats.analyzedSourceCount).toBe(27)
     expect(contentStats.courseCount).toBe(courses.length)
@@ -143,8 +143,8 @@ describe('内容聚合与校验', () => {
     expect(issues.some((issue) => issue.includes('环'))).toBe(true)
   })
 
-  it('16 门课程 32 个挑战的 reviewStepIds 完整且引用本课程步骤', () => {
-    expect(courses.length).toBe(16)
+  it('18 门课程 36 个挑战的 reviewStepIds 完整且引用本课程步骤', () => {
+    expect(courses.length).toBe(18)
     let challengeCount = 0
     courses.forEach((course) => {
       const stepIds = new Set(course.steps.map((step) => step.id))
@@ -165,7 +165,7 @@ describe('内容聚合与校验', () => {
         })
       })
     })
-    expect(challengeCount).toBe(32)
+    expect(challengeCount).toBe(36)
   })
 
   it('V0.4 三门企业课程发布、六步、双挑战与 guide-only', () => {
@@ -198,7 +198,84 @@ describe('内容聚合与校验', () => {
     const wan = publicTopicCoverage.find((topic) => topic.id === 'wan-dual-uplink')
     expect(wan?.label).toBe('广域 / 双出口')
     expect(wan?.courseIds).toEqual(['l4-wan-dual-uplink'])
-    expect(publicTopicCoverage.length).toBe(18)
+    expect(publicTopicCoverage.length).toBe(20)
+  })
+
+  it('V0.5 IPv6 与管理课程发布、六步、双挑战与 guide-only', () => {
+    const newCourseIds = ['l3-ipv6-dual-stack', 'l4-network-management']
+    newCourseIds.forEach((courseId) => {
+      const course = courseById.get(courseId)
+      expect(course, `缺少 V0.5 课程 ${courseId}`).toBeDefined()
+      expect(course?.publicationStatus).toBe('published')
+      expect(course?.steps).toHaveLength(6)
+      expect(course?.challenges).toHaveLength(2)
+      expect(course?.lab.status).toBe('guide-only')
+      course?.challenges.forEach((challenge) => {
+        const reviewStepIds = challenge.reviewStepIds ?? []
+        expect(reviewStepIds.length).toBeGreaterThanOrEqual(1)
+        expect(reviewStepIds.length).toBeLessThanOrEqual(2)
+      })
+    })
+    const ipv6 = courseById.get('l3-ipv6-dual-stack')
+    expect(ipv6?.level).toBe('L3')
+    expect(ipv6?.topologyId).toBe('topo-l3-ipv6')
+    const management = courseById.get('l4-network-management')
+    expect(management?.level).toBe('L4')
+    expect(management?.topologyId).toBe('topo-l4-management')
+  })
+
+  it('V0.5 学习路径覆盖 18 门课程且 IPv6 进入 path-routing', () => {
+    expect(learningPaths).toHaveLength(7)
+    const routingPath = learningPaths.find((path) => path.id === 'path-routing')
+    expect(routingPath?.courseIds).toEqual([
+      'l3-static-return',
+      'l3-ospf-convergence',
+      'l3-ipv6-dual-stack',
+    ])
+    const operationsPath = learningPaths.find((path) => path.id === 'path-operations')
+    expect(operationsPath?.title).toBe('运维观测：可靠二层、管理面与旁路证据')
+    expect(operationsPath?.courseIds).toEqual([
+      'l2-loop-stp',
+      'l4-network-management',
+      'l5-observability',
+    ])
+    const covered = new Set<string>()
+    learningPaths.forEach((path) => {
+      path.courseIds.forEach((courseId) => {
+        covered.add(courseId)
+      })
+    })
+    expect(covered.size).toBe(18)
+    courses.forEach((course) => {
+      expect(covered.has(course.id), `${course.id} 未被任何学习路径覆盖`).toBe(true)
+    })
+    expect(
+      learningPaths.filter((path) => ['path-foundation', 'path-routing', 'path-transport', 'path-security', 'path-continuity', 'path-enterprise'].includes(path.id)),
+    ).toHaveLength(6)
+    expect(contentStats.stepCount).toBe(108)
+  })
+
+  it('V0.5 公开主题 20 个，新主题引用存在的课程', () => {
+    expect(publicTopicCoverage).toHaveLength(20)
+    const topicIds = new Set(publicTopicCoverage.map((topic) => topic.id))
+    expect(topicIds.size).toBe(publicTopicCoverage.length)
+    const stp = publicTopicCoverage.find((topic) => topic.id === 'stp-rstp-mstp')
+    expect(stp?.label).toBe('STP / RSTP / MSTP')
+    expect(stp?.courseIds).toEqual(['l2-loop-stp'])
+    const management = publicTopicCoverage.find((topic) => topic.id === 'network-management')
+    expect(management?.label).toBe('SNMP / 管理面 / 告警')
+    expect(management?.courseIds).toEqual(['l4-network-management'])
+    const ipv6 = publicTopicCoverage.find((topic) => topic.id === 'ipv6-dual-stack')
+    expect(ipv6?.courseIds).toEqual(['l3-ipv6-dual-stack'])
+    const bypass = publicTopicCoverage.find((topic) => topic.id === 'bypass-observability')
+    expect(bypass?.courseIds).toEqual(['l5-observability'])
+    const coveredTopics = publicTopicCoverage.filter((topic) => topic.courseIds.length > 0)
+    expect(coveredTopics).toHaveLength(19)
+    publicTopicCoverage.forEach((topic) => {
+      topic.courseIds.forEach((courseId) => {
+        expect(courseById.has(courseId), `${topic.id} 引用了不存在的课程 ${courseId}`).toBe(true)
+      })
+    })
   })
 
   it('assertContentValid 抛出带 issues 的错误', () => {

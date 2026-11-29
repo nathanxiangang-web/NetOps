@@ -102,10 +102,10 @@ describe('HA 双机热备 P1 定向修正', () => {
     })
   })
 
-  it('statusNote 记录 2026-11-29 P1 修正且仍 guide-only', () => {
+  it('statusNote 记录 2026-11-29 P2 修正且仍 guide-only', () => {
     const course = getHaCourse()
     expect(course.lab.statusNote).toContain('2026-11-29')
-    expect(course.lab.statusNote).toContain('P1')
+    expect(course.lab.statusNote).toContain('P2')
     expect(course.lab.statusNote).toContain('guide-only')
     expect(course.lab.statusNote).toContain('尚未')
   })

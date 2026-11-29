@@ -521,7 +521,7 @@ test('V0.4 企业路径与新课程', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
 
   await page.goto('/#/courses')
-  await expect(page.locator('.course-card')).toHaveCount(16)
+  await expect(page.locator('.course-card')).toHaveCount(18)
 
   await page.goto('/')
   await expect(page.locator('body')).toContainText('企业实战：选路、双出口与边界')
@@ -576,6 +576,59 @@ test('V0.4 企业路径与新课程', async ({ page }) => {
   await expect(haChallenges).toHaveCount(2)
   await expect(haChallenges.nth(1).locator('.challenge-kind')).toContainText('开放题')
   await expect(haChallenges.nth(1).locator('.challenge-option')).toHaveCount(0)
+
+  expect(external, `页面不应访问外部网络：${external.join(', ')}`).toEqual([])
+})
+
+test('V0.5 运维观测课程巡检（Chromium）', async ({ page }) => {
+  const external = trackExternalRequests(page)
+  await page.setViewportSize({ width: 1440, height: 900 })
+
+  await page.goto('/#/courses')
+  await expect(page.locator('.course-card')).toHaveCount(18)
+
+  const courseCases = [
+    {
+      id: 'l3-ipv6-dual-stack',
+      questionKeyword: 'IPv6',
+      labKeywords: ['2001:db8:10::/64', 'display ipv6 interface'],
+    },
+    {
+      id: 'l4-network-management',
+      questionKeyword: '设备失联',
+      labKeywords: ['SNMP', '1.3.6.1.2.1.1.3.0'],
+    },
+    {
+      id: 'l2-loop-stp',
+      questionKeyword: '广播风暴',
+      labKeywords: ['RSTP', 'display stp', 'priority 4096'],
+    },
+    {
+      id: 'l5-observability',
+      questionKeyword: '监控平台看不到流量',
+      labKeywords: ['observe-port', 'port-mirroring'],
+    },
+  ] as const
+
+  for (const course of courseCases) {
+    await page.goto(`/#/learn/${course.id}`)
+    await expect(page.locator('h1.course-title')).toContainText(course.questionKeyword)
+    await expect(page.locator('.workbench-nav .nav-button')).toHaveCount(6)
+    await page.getByRole('tab', { name: '外部实验' }).click()
+    await expect(page.getByRole('tab', { name: '外部实验' })).toHaveAttribute('aria-selected', 'true')
+    const detailPanel = page.locator('.detail-panel')
+    await expect(detailPanel).toBeVisible()
+    for (const keyword of course.labKeywords) {
+      await expect(detailPanel).toContainText(keyword)
+    }
+
+    await page.getByRole('tab', { name: '挑战' }).click()
+    const challenges = page.locator('.challenge-card')
+    await expect(challenges).toHaveCount(2)
+    await expect(challenges.first().locator('.challenge-option').first()).toBeVisible()
+    await expect(challenges.nth(1).locator('.challenge-kind')).toContainText('开放题')
+    await expect(challenges.nth(1).locator('.challenge-option')).toHaveCount(0)
+  }
 
   expect(external, `页面不应访问外部网络：${external.join(', ')}`).toEqual([])
 })

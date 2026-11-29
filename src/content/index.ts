@@ -3,6 +3,7 @@ import { advancedCourses } from './courses/advanced'
 import { enterpriseCoreCourses } from './courses/enterprise-core'
 import { enterpriseSecurityCourses } from './courses/enterprise-security'
 import { foundationCourses } from './courses/foundation'
+import { operationsCourses } from './courses/operations'
 import { topologies as topologyContent } from './topologies'
 
 const LEVEL_ORDER: CourseLevel[] = ['L1', 'L2', 'L3', 'L4', 'L5']
@@ -12,6 +13,7 @@ const allCourses: Course[] = [
   ...advancedCourses,
   ...enterpriseCoreCourses,
   ...enterpriseSecurityCourses,
+  ...operationsCourses,
 ]
 const sourceOrder = new Map(allCourses.map((course, index) => [course.id, index]))
 
@@ -38,8 +40,8 @@ export const learningPaths: LearningPath[] = [
   {
     id: 'path-routing',
     title: '三层互联',
-    description: '用静态路由和 OSPF 把网段连通，理解回程、最长前缀匹配与邻居收敛。',
-    courseIds: ['l3-static-return', 'l3-ospf-convergence'],
+    description: '用静态路由和 OSPF 把网段连通，再进入 IPv6 双栈，理解回程、最长前缀匹配、邻居收敛与两个地址族各自选路。',
+    courseIds: ['l3-static-return', 'l3-ospf-convergence', 'l3-ipv6-dual-stack'],
   },
   {
     id: 'path-transport',
@@ -73,6 +75,13 @@ export const learningPaths: LearningPath[] = [
       'l4-firewall-acl',
     ],
   },
+  {
+    id: 'path-operations',
+    title: '运维观测：可靠二层、管理面与旁路证据',
+    description:
+      '从 STP/RSTP 稳定树解释冗余与环路，再走 SNMP 管理面分清设备失联与业务中断，最后用端口镜像旁路取副本而不用牺牲转发，形成二层稳定、管理面可达与旁路可观测三条证据。',
+    courseIds: ['l2-loop-stp', 'l4-network-management', 'l5-observability'],
+  },
 ]
 
 export interface LevelMeta {
@@ -89,22 +98,22 @@ export const levelMeta: Record<CourseLevel, LevelMeta> = {
   },
   L2: {
     short: '二层与园区',
-    description: '围绕 VLAN、Trunk、MAC 学习与生成树，理解园区二层的边界与环路控制。',
+    description: '围绕 VLAN、Trunk、MAC 学习与 STP/RSTP/MSTP，理解园区二层的边界、环路控制与稳定树。',
     accent: '#22d3ee',
   },
   L3: {
     short: '三层互联',
-    description: '用静态路由、OSPF 与 BGP 建立网段互通，分清去程、回程、network 依赖与最长前缀匹配。',
+    description: '用静态路由、OSPF、BGP 与 IPv6/双栈建立网段互通，分清去程、回程、network 依赖与两个地址族各自选路。',
     accent: '#34d399',
   },
   L4: {
     short: '高级互联与可靠性',
-    description: '把 MPLS L3VPN 多租户隔离、双出口主备、VRRP 网关与安全域 ACL 放进骨干视角。',
+    description: '把 MPLS L3VPN 多租户隔离、双出口主备、VRRP 网关、安全域 ACL 与 SNMP/管理面放进骨干视角。',
     accent: '#f59e0b',
   },
   L5: {
     short: '综合架构',
-    description: '以身份、签名、观测、云桌面与数据连续性组织综合架构中的证据链。',
+    description: '以身份、签名、旁路观测、云桌面与数据连续性组织综合架构中的证据链。',
     accent: '#f472b6',
   },
 }
@@ -142,11 +151,13 @@ export interface PublicTopicCoverage {
 
 export const publicTopicCoverage: PublicTopicCoverage[] = [
   { id: 'l2-forwarding', label: '二层转发', courseIds: ['l2-vlan-trunk', 'l2-loop-stp'] },
+  { id: 'stp-rstp-mstp', label: 'STP / RSTP / MSTP', courseIds: ['l2-loop-stp'] },
   { id: 'ip-arp', label: 'IP / ARP', courseIds: ['l1-ping-path'] },
   { id: 'static-routing', label: '静态路由', courseIds: ['l3-static-return'] },
   { id: 'ospf', label: 'OSPF', courseIds: ['l3-ospf-convergence'] },
   { id: 'bgp', label: 'BGP / 路由策略', courseIds: ['l3-bgp-basics', 'l4-wan-dual-uplink'] },
   { id: 'wan-dual-uplink', label: '广域 / 双出口', courseIds: ['l4-wan-dual-uplink'] },
+  { id: 'network-management', label: 'SNMP / 管理面 / 告警', courseIds: ['l4-network-management'] },
   { id: 'mpls-l3vpn', label: 'MPLS L3VPN', courseIds: ['l4-mpls-vpn'] },
   { id: 'high-availability', label: '高可用', courseIds: ['l4-ha-security'] },
   {
@@ -164,7 +175,7 @@ export const publicTopicCoverage: PublicTopicCoverage[] = [
   { id: 'bypass-observability', label: '旁路观测', courseIds: ['l5-observability'] },
   { id: 'cross-domain', label: '跨域交换', courseIds: ['l5-data-continuity'] },
   { id: 'disaster-recovery', label: '灾备 / RPO', courseIds: ['l5-data-continuity'] },
-  { id: 'ipv6-dual-stack', label: 'IPv6 / 双栈', courseIds: [] },
+  { id: 'ipv6-dual-stack', label: 'IPv6 / 双栈', courseIds: ['l3-ipv6-dual-stack'] },
   { id: '5g-private-network', label: '5G / 移动专网', courseIds: [] },
   { id: 'application-dependency', label: '应用依赖', courseIds: ['l5-cloud-desktop', 'l5-observability'] },
 ]
