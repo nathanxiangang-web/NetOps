@@ -4,9 +4,9 @@
 - 日期：2026-11-29
 - 基线 `main`：`39a54d2`（V0.3 合并 commit `d2de7c4`）
 - 功能分支：`feat/netops-v0.4-enterprise-labs`
-- 功能 head：`[待生成，以 PR 页面为准]`
-- PR 链接：`[待生成]`
-- CI：`[待生成，以 PR checks 为准]`
+- 功能 head：`a1aeed2`
+- PR 链接：[#4](https://github.com/nathanxiangang-web/NetOps/pull/4)（OPEN、非 Draft、MERGEABLE）
+- CI：[PR CI run 46221744236](https://github.com/nathanxiangang-web/NetOps/actions/runs/46221744236)
 - 合并状态：未合并 `main`
 
 ## 1. 目标与完成范围
@@ -93,6 +93,7 @@ npm run test -- --reporter=dot
 其他已验证事实：
 
 - Chromium E2E 11/11 通过（Playwright 1.65.1）；仅覆盖 Chromium。
+- PR CI：quality、test、browser、safety、netops-gate 五道门禁全部 success（run [46221744236](https://github.com/nathanxiangang-web/NetOps/actions/runs/46221744236)）。
 - 16/16 课程可访问；四门新/升级课程各 6 步，共 24 步逐一点击核对。
 - 完整路径实测：BGP 课程 → 外部实验 → 挑战 → 复制为我的画布 → 新增节点 → 保存 → 重新加载，5 个节点仍在。
 - console error 0。
@@ -155,7 +156,7 @@ firewall-1280.png
 7. **16 ≠ 27**：16 门课程不是 27 份解析的逐图映射；知识矩阵是聚合覆盖，不声称 HCIE 全覆盖。
 8. **无真实试学**：未做 5 人试学，无学习效果或留存数据。
 9. **图标许可文本未随附**：19 个图标与 `iconId` 未更换，V0.4 不因普通教学图标许可文本返工；授权状态按 [ASSETS.md](ASSETS.md) 记录。
-10. **V0.4 未合并 `main`**：head、PR 与 CI 尚未生成，以实际 PR 页面为准。
+10. **V0.4 未合并 `main`**：[PR #4](https://github.com/nathanxiangang-web/NetOps/pull/4) 已创建，状态 OPEN、非 Draft、MERGEABLE，尚未合并；docs 回填提交后最新 head 与 checks 以 PR #4 页面为准。
 
 ## 8. 回退
 
@@ -182,12 +183,12 @@ firewall-1280.png
 | 项目 | 链接/位置 |
 | --- | --- |
 | 本地预览 | [http://127.0.0.1:8080/](http://127.0.0.1:8080/)（当前 HTTP 200；需本地 `npm run preview -- --port 8080 --strictPort` 启动，非公网部署） |
-| PR | `[待生成]` |
-| CI | `[待生成，以 PR checks 为准]` |
+| PR | [PR #4](https://github.com/nathanxiangang-web/NetOps/pull/4)（OPEN、非 Draft、MERGEABLE，未合并） |
+| CI | [PR CI run 46221744236](https://github.com/nathanxiangang-web/NetOps/actions/runs/46221744236)（quality、test、browser、safety、netops-gate 全 success） |
 | 截图目录 | [docs/v0.4/after/](v0.4/after/) 20 张 |
 | 内容校订 | [docs/CONTENT-REVIEW-V0.4.md](CONTENT-REVIEW-V0.4.md)：四门统一表、关键差异与边界、MPLS 补记 |
 | 知识矩阵 | [docs/KNOWLEDGE-MATRIX-V0.4.md](KNOWLEDGE-MATRIX-V0.4.md)：27 份聚合、20 主题、V0.4 关闭项与仍开放项 |
 | 实验记录 | [docs/lab-results/signature-openssl-3.0.13.txt](lab-results/signature-openssl-3.0.13.txt)：既有数字签名实验真实记录 |
 | 内容地图 | [docs/CONTENT-MAP.md](CONTENT-MAP.md)：16 门课程、6 条路径、18 项公共主题 |
 
-V0.4 分支当前未合并 `main`；head、PR、CI 均为待生成占位，以实际 PR 页面为准。本报告不预写新 SHA 或 CI success。
+V0.4 分支当前未合并 `main`；上表 PR #4 与 run 46221744236 为真实记录，docs 回填提交后最新 head 与 checks 以 PR #4 页面为准。

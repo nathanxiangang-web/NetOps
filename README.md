@@ -6,7 +6,7 @@ NetOps 是中文优先的网络拓扑学习与个人知识整理网站：用独�
 
 ## 当前状态
 
-V0.4 企业网络实战课程扩充版（version `0.4.0`）功能完成，准备 Ready PR；位于分支 `feat/netops-v0.4-enterprise-labs`，基线 `main` 为 `39a54d2`（V0.3 合并 commit `d2de7c4`）。**未合并 `main`**；功能 head、PR 与 CI 尚未生成，以实际 PR 页面为准。
+V0.4 企业网络实战课程扩充版（version `0.4.0`）已创建 Ready PR [#4](https://github.com/nathanxiangang-web/NetOps/pull/4)，位于分支 `feat/netops-v0.4-enterprise-labs`，基线 `main` 为 `39a54d2`（V0.3 合并 commit `d2de7c4`）；功能提交 `a1aeed2`。**未合并 `main`**；PR #4 CI run [46221744236](https://github.com/nathanxiangang-web/NetOps/actions/runs/46221744236) 五道门禁（quality、test、browser、safety、netops-gate）全部成功。docs 回填后最新 head 与 checks 以 PR #4 页面为准。
 
 本版实际规模：16 门已发布课程 / 16 套合成拓扑 / 96 个图解步骤 / 32 个挑战 / 6 条学习路径 / 57 个 `topicId` / 18 项公共主题；层级为 L1 2、L2 2、L3 3、L4 4、L5 5。九门达到“图即实验”内容标准，实验状态为 15 门 `guide-only` + 1 门 `verified`。测试为 Vitest 7 个文件、96 个用例，Chromium E2E 11/11；公共边界扫描 209 个文件、5 类均为 0 项。
 
@@ -163,7 +163,7 @@ repo/
 - **E2E 仅 Chromium**：未覆盖 Firefox/WebKit；未做 5 人真实试学，无学习效果数据。
 - **实验状态**：15 门 `guide-only` + 1 门 `verified`；唯一 `verified` 为 `l5-signature` 的 OpenSSL 3.0.13 隔离记录（2026-11-28），V0.4 未运行 eNSP/EVE-NG，未新增实机验证。
 - **图标许可文本未随附**：19 个图标与 `iconId` 未更换，V0.4 不因普通教学图标许可文本返工；授权状态按 [docs/ASSETS.md](docs/ASSETS.md) 记录。
-- **V0.4 未合并 `main`**：功能 head、PR 与 CI 尚未生成，以实际 PR 页面为准。
+- **V0.4 未合并 `main`**：[PR #4](https://github.com/nathanxiangang-web/NetOps/pull/4) 已创建，状态 OPEN、非 Draft、MERGEABLE，但尚未合并；docs 回填提交后最新 head 与 checks 以 PR #4 页面为准。
 
 ## 文档入口
 
@@ -183,5 +183,7 @@ repo/
 - [蓝图.md](蓝图.md)：V0.1 实施范围
 - [AGENTS.md](AGENTS.md)：协作约定
 - [docs/PROJECT-STATE.md](docs/PROJECT-STATE.md)：项目进度唯一状态源
+- [PR #4](https://github.com/nathanxiangang-web/NetOps/pull/4)：V0.4 Ready PR（OPEN、MERGEABLE，未合并）
+- [PR CI run 46221744236](https://github.com/nathanxiangang-web/NetOps/actions/runs/46221744236)：V0.4 PR 五道门禁全 success
 - [PR #3](https://github.com/nathanxiangang-web/NetOps/pull/3)：V0.3 已合并 PR（历史）
 - [main CI #13](https://github.com/nathanxiangang-web/NetOps/actions/runs/46219032425)：V0.3 合并后 main CI（历史，5/5 成功）
