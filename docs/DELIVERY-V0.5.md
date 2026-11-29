@@ -4,9 +4,10 @@
 - 日期：2026-11-29
 - 基线 `main`：`7c4df0f`（V0.4 合并业务 commit `7a30b9c`）
 - 功能分支：`feat/netops-v0.5-operations-labs`
-- 功能 head：`9143d3c`（feat: deliver NetOps V0.5 operations labs）
+- 业务 head：`9143d3c`（feat: deliver NetOps V0.5 operations labs）
+- 文档回填提交：`591bfe7`（docs: record V0.5 PR and CI evidence，无代码变更）
 - PR：[#5](https://github.com/nathanxiangang-web/NetOps/pull/5)（Ready，未合并）
-- CI：[run 46263576347](https://github.com/nathanxiangang-web/NetOps/actions/runs/46263576347)（quality / test / browser / safety / netops-gate 全部 success）
+- CI：业务 head [run 46263576347](https://github.com/nathanxiangang-web/NetOps/actions/runs/46263576347)、文档提交 [run 46263750102](https://github.com/nathanxiangang-web/NetOps/actions/runs/46263750102)，两次 quality / test / browser / safety / netops-gate 均 success
 - 合并状态：未合并 `main`
 
 ## 1. 目标与完成范围
@@ -213,4 +214,4 @@ obs-390.png
 | 既有签名记录 | [docs/lab-results/signature-openssl-3.0.13.txt](lab-results/signature-openssl-3.0.13.txt)：唯一 `verified` 实验 |
 | 内容地图 | [docs/CONTENT-MAP.md](CONTENT-MAP.md)：18 门课程、7 条路径、20 项公共主题 |
 
-V0.5 分支当前未合并 `main`；PR #5 的 head 为 `9143d3c`，CI run 46263576347 五项 success，以 PR 页面最新 checks 为准。
+V0.5 分支当前未合并 `main`；PR #5 的业务 head 为 `9143d3c`，文档回填提交为 `591bfe7`，两次 CI 均五项 success，以 PR 页面最新 checks 为准。
