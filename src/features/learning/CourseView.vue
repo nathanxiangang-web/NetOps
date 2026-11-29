@@ -4,8 +4,12 @@ import { RouterLink, useRouter } from 'vue-router'
 import { notify } from '@/app/toast'
 import { courseById, courses, learningPaths, levelMeta, topologyById } from '@/content'
 import { topologyToPersonalCanvas } from '@/domain/canvas'
-import { buildCompactCourseLayout } from '@/domain/courseLayout'
-import type { LocalProgress } from '@/domain/types'
+import {
+  resolveCourseProgressState,
+  resolveVisitedStepIds,
+  selectChallengeReviewSteps,
+} from '@/domain/learning'
+import type { Challenge, LocalProgress } from '@/domain/types'
 import { getProgress, markCourseRead, markCourseStep, saveCanvas } from '@/storage/localStore'
 import ChallengeCard from './ChallengeCard.vue'
 import LabGuidePanel from './LabGuide.vue'
@@ -17,17 +21,9 @@ const router = useRouter()
 const course = computed(() => courseById.get(props.courseId))
 const level = computed(() => (course.value ? levelMeta[course.value.level] : levelMeta.L1))
 const topology = computed(() => (course.value ? topologyById.get(course.value.topologyId) : undefined))
-const compactNarrow = ref(
-  typeof window !== 'undefined' && window.matchMedia('(max-width: 560px)').matches,
+const narrowViewport = ref(
+  typeof window !== 'undefined' && window.matchMedia('(max-width: 640px)').matches,
 )
-const compactColumns = computed(() => {
-  const nodeCount = topology.value?.nodes.length ?? 0
-  return compactNarrow.value && nodeCount > 0 && nodeCount <= 6 ? 2 : 3
-})
-const compactNodes = computed(() => {
-  if (!topology.value) return []
-  return buildCompactCourseLayout(topology.value.nodes, { columns: compactColumns.value })
-})
 
 const currentStepIndex = ref(0)
 const currentStep = computed(() => course.value?.steps[currentStepIndex.value])
@@ -88,11 +84,24 @@ const labMeta = computed(() => {
 })
 
 const progressMeta = computed(() => {
-  if (progressEntry.value?.read) return { label: '已完成阅读', tone: 'ok' }
-  if (progressEntry.value) {
-    return { label: `阅读中 · 第 ${currentStepIndex.value + 1}/${stepCount.value} 步`, tone: 'accent' }
-  }
-  return { label: '未开始', tone: '' }
+  if (!progressEntry.value) return { label: '未开始', tone: '' }
+  const browse = `已浏览 ${visitedStepCount.value}/${stepCount.value}`
+  if (progressState.value === 'completed') return { label: `已完成 · ${browse}`, tone: 'ok' }
+  if (progressState.value === 'reached-end') return { label: `已到末步 · ${browse}`, tone: 'warn' }
+  return { label: browse, tone: 'accent' }
+})
+
+const progressState = computed(() =>
+  resolveCourseProgressState(progressEntry.value, course.value?.steps ?? []),
+)
+const visitedStepIds = computed(() =>
+  resolveVisitedStepIds(progressEntry.value, course.value?.steps ?? []),
+)
+const visitedStepCount = computed(() => visitedStepIds.value.length)
+const firstUnvisitedIndex = computed(() => {
+  const visited = new Set(visitedStepIds.value)
+  const index = (course.value?.steps ?? []).findIndex((step) => !visited.has(step.id))
+  return index >= 0 ? index : 0
 })
 
 const tabs = [
@@ -112,12 +121,20 @@ const explainCollapsed = ref(false)
 const courseDetailsRef = ref<HTMLDetailsElement | null>(null)
 const detailsOpen = ref(false)
 
-const reviewSteps = computed(() =>
-  (course.value?.steps ?? []).map((step) => ({ id: step.id, title: step.title })),
-)
 
 const completionSummary = computed(() => (course.value?.summary ?? []).slice(0, 3))
-const showCompletion = computed(() => isLastStep.value && progressEntry.value?.read === true)
+const showCompletion = computed(
+  () => isLastStep.value && progressState.value === 'completed',
+)
+const showReachedEnd = computed(
+  () => isLastStep.value && progressState.value === 'reached-end',
+)
+
+function reviewStepsFor(challenge: Challenge) {
+  const current = course.value
+  if (!current) return []
+  return selectChallengeReviewSteps(challenge, current.steps)
+}
 
 const currentCourseIndex = computed(() => courses.findIndex((item) => item.id === props.courseId))
 const previousCourse = computed(() =>
@@ -342,9 +359,43 @@ function fitView() {
   canvasRef.value?.fitView()
 }
 
+function focusCurrentStep() {
+  const ids = activeNodeIds.value
+  if (ids.length === 0) {
+    void canvasRef.value?.fitView()
+    return
+  }
+  void canvasRef.value?.fitToNodes(ids)
+}
+
+function focusActiveNodesSoon() {
+  if (!narrowViewport.value) return
+  void nextTick(() => {
+    window.requestAnimationFrame(() => {
+      const ids = activeNodeIds.value
+      if (ids.length === 0) {
+        void canvasRef.value?.fitView()
+        return
+      }
+      void canvasRef.value?.fitToNodes(ids)
+    })
+  })
+}
+
+function handleCanvasReady() {
+  if (narrowViewport.value) focusActiveNodesSoon()
+}
+
 function refitCanvasSoon() {
   void nextTick(() => {
     window.requestAnimationFrame(() => {
+      if (narrowViewport.value) {
+        const ids = activeNodeIds.value
+        if (ids.length > 0) {
+          void canvasRef.value?.fitToNodes(ids)
+          return
+        }
+      }
       void canvasRef.value?.fitView()
     })
   })
@@ -366,14 +417,19 @@ function syncCollapseForCompact() {
   explainCollapsed.value = false
 }
 
-function syncCompactColumns(event?: MediaQueryListEvent) {
-  compactNarrow.value = event ? event.matches : Boolean(narrowViewportQuery?.matches)
+function syncNarrowViewport(event?: MediaQueryListEvent) {
+  narrowViewport.value = event ? event.matches : Boolean(narrowViewportQuery?.matches)
+  if (narrowViewport.value) {
+    focusActiveNodesSoon()
+    return
+  }
   refitCanvasSoon()
 }
 
-watch(compactColumns, () => {
-  refitCanvasSoon()
-})
+function backToSteps() {
+  navCollapsed.value = false
+  goStep(firstUnvisitedIndex.value)
+}
 
 function copyAsCanvas() {
   const currentCourse = course.value
@@ -409,6 +465,7 @@ function restartCourse() {
 watch(currentStepIndex, () => {
   activeTab.value = 'plain'
   recordStep()
+  focusActiveNodesSoon()
 })
 
 watch(
@@ -422,15 +479,15 @@ onMounted(() => {
   initCourse()
   compactViewportQuery = window.matchMedia('(max-width: 1100px)')
   compactViewportQuery.addEventListener('change', syncCollapseForCompact)
-  narrowViewportQuery = window.matchMedia('(max-width: 560px)')
-  narrowViewportQuery.addEventListener('change', syncCompactColumns)
-  syncCompactColumns()
+  narrowViewportQuery = window.matchMedia('(max-width: 640px)')
+  narrowViewportQuery.addEventListener('change', syncNarrowViewport)
+  syncNarrowViewport()
   window.addEventListener('keydown', handleKeydown)
 })
 
 onUnmounted(() => {
   compactViewportQuery?.removeEventListener('change', syncCollapseForCompact)
-  narrowViewportQuery?.removeEventListener('change', syncCompactColumns)
+  narrowViewportQuery?.removeEventListener('change', syncNarrowViewport)
   window.removeEventListener('keydown', handleKeydown)
   if (lightboxOpen.value) {
     document.body.style.overflow = previousBodyOverflow
@@ -597,6 +654,7 @@ onUnmounted(() => {
               <button type="button" class="canvas-tool" aria-label="放大拓扑" title="放大" @click="zoomIn">＋</button>
               <button type="button" class="canvas-tool" aria-label="缩小拓扑" title="缩小" @click="zoomOut">－</button>
               <button type="button" class="canvas-tool" aria-label="适应画布" title="适应画布" @click="fitView">适应</button>
+              <button type="button" class="canvas-tool" aria-label="聚焦当前步骤" title="聚焦本步" @click="focusCurrentStep">聚焦本步</button>
             </div>
             <button
               ref="fullscreenButtonRef"
@@ -637,10 +695,11 @@ onUnmounted(() => {
               :key="course.topologyId"
               ref="canvasRef"
               :topology-id="course.topologyId"
-              :nodes="compactNodes"
+              :nodes="topology.nodes"
               :edges="topology.edges"
+              :zones="topology.zones"
               mode="course"
-              :fit-view-padding="0.06"
+              :fit-view-padding="0.025"
               :show-viewport-controls="false"
               :active-node-ids="activeNodeIds"
               :active-edge-ids="activeEdgeIds"
@@ -649,6 +708,7 @@ onUnmounted(() => {
               @node-select="handleNodeSelect"
               @edge-select="handleEdgeSelect"
               @pane-click="handlePaneClick"
+              @ready="handleCanvasReady"
             />
             <div v-if="!topology" class="object-empty">当前课程缺少拓扑数据。</div>
           </div>
@@ -759,6 +819,27 @@ onUnmounted(() => {
                   </div>
                   <p class="fineprint">本机阅读记录，不代表认证或能力证明。</p>
                 </div>
+                <div v-if="showReachedEnd" class="reached-end-card">
+                  <div class="completion-head">
+                    <strong>已到末步 · 阅读记录不完整</strong>
+                    <span>不计为完成</span>
+                  </div>
+                  <p class="reached-end-text">
+                    已浏览 {{ visitedStepCount }}/{{ stepCount }} 步，还有未浏览的步骤。补齐步骤后再查看本课完成记录。
+                  </p>
+                  <div class="completion-actions">
+                    <button type="button" class="btn secondary small" @click="backToSteps">回到步骤导航</button>
+                    <button v-if="nextCourse" type="button" class="btn ghost small" @click="goCourse(nextCourse.id)">
+                      先看下一课
+                    </button>
+                    <button type="button" class="btn ghost small" @click="copyAsCanvas">复制为画布</button>
+                  </div>
+                  <div v-if="nextCourse" class="completion-next">
+                    <span>推荐下一课（仅作参考）</span>
+                    <RouterLink :to="`/learn/${nextCourse.id}`">{{ nextCourse.title }}</RouterLink>
+                  </div>
+                  <p class="fineprint">阅读记录不完整，不代表本课已完成。</p>
+                </div>
                 <p class="fineprint">
                   左右方向键可切步骤；本机阅读记录只写入当前浏览器，不代表认证或能力证明。
                 </p>
@@ -790,7 +871,7 @@ onUnmounted(() => {
                   :key="challenge.id"
                   :challenge="challenge"
                   :course-id="course.id"
-                  :steps="reviewSteps"
+                  :steps="reviewStepsFor(challenge)"
                   @attempted="refreshProgress"
                   @review-step="handleReviewStep"
                 />
@@ -848,7 +929,7 @@ onUnmounted(() => {
               :edges="topology.edges"
               :zones="topology.zones"
               mode="course"
-              :fit-view-padding="0.05"
+              :fit-view-padding="0.025"
               :show-viewport-controls="true"
               :active-node-ids="activeNodeIds"
               :active-edge-ids="activeEdgeIds"
@@ -1054,7 +1135,7 @@ onUnmounted(() => {
 
 .workbench {
   display: grid;
-  grid-template-columns: 190px minmax(0, 1fr) clamp(380px, 30vw, 420px);
+  grid-template-columns: 208px minmax(0, 1fr) clamp(380px, 30vw, 420px);
   grid-template-rows: minmax(0, 1fr);
   align-items: stretch;
   gap: 14px;
@@ -1067,7 +1148,7 @@ onUnmounted(() => {
 }
 
 .workbench.explain-collapsed {
-  grid-template-columns: 190px minmax(0, 1fr);
+  grid-template-columns: 208px minmax(0, 1fr);
 }
 
 .workbench.nav-collapsed.explain-collapsed {
@@ -1252,6 +1333,26 @@ onUnmounted(() => {
   gap: 6px;
 }
 
+.reached-end-card {
+  display: grid;
+  gap: 8px;
+  padding: 12px 13px;
+  border: 1px solid rgba(245, 196, 81, 0.36);
+  border-radius: var(--radius-sm);
+  background: var(--warn-wash);
+}
+
+.reached-end-card .completion-head strong {
+  color: var(--warn);
+}
+
+.reached-end-text {
+  margin: 0;
+  color: var(--muted-strong);
+  font-size: 11px;
+  line-height: 1.65;
+}
+
 @media (max-width: 1100px) {
   .workbench,
   .workbench.nav-collapsed,
@@ -1296,6 +1397,20 @@ onUnmounted(() => {
 @media (max-width: 900px) {
   .course-details-body {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 720px) {
+  .course-lightbox-foot {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    padding-top: 34px;
+  }
+
+  .course-lightbox-object {
+    max-width: none;
+    text-align: left;
   }
 }
 

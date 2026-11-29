@@ -37,6 +37,15 @@
 | 仅文档指导实验（`guide-only`） | 12（11 门 eNSP/EVE-NG，1 门 Linux 隔离） |
 | 层级分布 | L1 2 / L2 2 / L3 2 / L4 2 / L5 5 |
 
+## V0.3 状态
+
+- V0.3 计划见 [V0.3-PLAN.md](V0.3-PLAN.md)。
+- 五门精品已统一：`l1-ping-path`、`l2-vlan-trunk`、`l3-static-return`、`l3-ospf-convergence`、`l4-mpls-vpn` 按统一合成案例重整，图文、地址规划与实验指导对齐；重点课标“完整（V0.3）”。
+- 仍为 13 门课程、13 套拓扑、78 步、5 条路径、49 个 `topicId`、16 项公共主题；未新增、未删除课程。
+- 其余 8 门维持可学；其示意地址与实验地址并存、深度未达 V0.3 标准的情况继续按“示意”记录，历史校订见 [CONTENT-REVIEW-V0.2.md](CONTENT-REVIEW-V0.2.md)。
+- 五门统一、13 套拓扑布局、其余 8 门差异与 26 个挑战关联统计见 [CONTENT-REVIEW-V0.3.md](CONTENT-REVIEW-V0.3.md)。
+- 27 份本地解析的聚合知识覆盖、缺口与下一轮候选见 [KNOWLEDGE-MATRIX-V0.3.md](KNOWLEDGE-MATRIX-V0.3.md)。13 门课程不是 27 份解析的一一映射，也不声称 HCIE 全覆盖。
+
 ## 课程地图
 
 所有课程均为 `published`，可直接进入，不设解锁门槛。实验状态逐课真实标注。

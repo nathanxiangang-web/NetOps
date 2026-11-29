@@ -228,6 +228,67 @@ describe('localStore 学习进度', () => {
     expect(Number.isNaN(Date.parse(getProgress()[0].updatedAt))).toBe(false)
   })
 
+  it('markCourseStep 合并 visitedStepIds 并去重', () => {
+    markCourseStep('course-a', 'step-1')
+    markCourseStep('course-a', 'step-2')
+    markCourseStep('course-a', 'step-1')
+    const entry = getProgress()[0]
+    expect(entry.lastStepId).toBe('step-1')
+    expect(entry.visitedStepIds).toEqual(['step-1', 'step-2'])
+  })
+
+  it('旧进度缺少 visitedStepIds 时按 lastStepId 兼容', () => {
+    localStorage.setItem(
+      'netops.progress.v1',
+      JSON.stringify([
+        {
+          courseId: 'course-legacy',
+          lastStepId: 'old-step',
+          read: true,
+          challengeAttempted: false,
+          updatedAt: new Date().toISOString(),
+        },
+      ]),
+    )
+    expect(getProgress()[0].visitedStepIds).toBeUndefined()
+    const merged = markCourseStep('course-legacy', 'new-step')
+    expect(merged.read).toBe(true)
+    expect(merged.lastStepId).toBe('new-step')
+    expect(merged.visitedStepIds).toEqual(['old-step', 'new-step'])
+  })
+
+  it('markCourseRead 保持末步与已浏览记录', () => {
+    markCourseStep('course-a', 'step-1')
+    markCourseStep('course-a', 'step-2')
+    const entry = markCourseRead('course-a')
+    expect(entry.read).toBe(true)
+    expect(entry.lastStepId).toBe('step-2')
+    expect(entry.visitedStepIds).toEqual(['step-1', 'step-2'])
+  })
+
+  it('saveProgress 校验 visitedStepIds 数组且不校验课程内容', () => {
+    const base = {
+      courseId: 'course-a',
+      read: false,
+      challengeAttempted: false,
+      updatedAt: new Date().toISOString(),
+    }
+    expectStorageError(
+      () => saveProgress({ ...base, visitedStepIds: 'step-1' as unknown as string[] }),
+      'INVALID_CANVAS',
+    )
+    expectStorageError(
+      () => saveProgress({ ...base, visitedStepIds: [1] as unknown as string[] }),
+      'INVALID_CANVAS',
+    )
+    expect(getProgress()).toEqual([])
+    const saved = saveProgress({
+      ...base,
+      visitedStepIds: ['unknown-step', 'unknown-step'],
+    })
+    expect(saved.visitedStepIds).toEqual(['unknown-step'])
+  })
+
   it('saveProgress 校验失败抛出 INVALID_CANVAS', () => {
     const invalid = {
       courseId: '',

@@ -7,6 +7,7 @@ import { getProgress, markCourseChallenge } from '@/storage/localStore'
 interface ReviewStep {
   id: string
   title: string
+  number?: number
 }
 
 const props = withDefaults(
@@ -85,8 +86,8 @@ function reviewStep(stepId: string) {
   emit('review-step', stepId)
 }
 
-function stepLabel(index: number): string {
-  return String(index + 1).padStart(2, '0')
+function stepLabel(index: number, step: ReviewStep): string {
+  return String(step.number ?? index + 1).padStart(2, '0')
 }
 </script>
 
@@ -187,10 +188,10 @@ function stepLabel(index: number): string {
           :key="step.id"
           type="button"
           class="challenge-review-step"
-          :aria-label="`回看第 ${stepLabel(index)} 步：${step.title}`"
+          :aria-label="`回看第 ${stepLabel(index, step)} 步：${step.title}`"
           @click="reviewStep(step.id)"
         >
-          <span class="challenge-review-index">{{ stepLabel(index) }}</span>
+          <span class="challenge-review-index">{{ stepLabel(index, step) }}</span>
           <span class="challenge-review-text">{{ step.title }}</span>
         </button>
       </div>

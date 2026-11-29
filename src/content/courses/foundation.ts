@@ -138,20 +138,20 @@ export const foundationCourses: Course[] = [
         id: 'l1-ping-path-s5',
         title: '回程是另一段独立的路',
         plainText:
-          '请求到达目标，只能证明去程通了。目标回包要按它自己的网关和路由表走另一条路，任何一端缺路由，源端看到的仍是超时。',
+          '请求到达 PC-B，只能证明去程通了。PC-B 的回包要按它自己的网关和路由表走另一条路，任何一端缺路由，源端看到的仍是超时。',
         professionalText:
-          '去程与回程分别由两端路由表决定，彼此没有绑定关系。目标侧缺少回源网段的路由，或默认网关缺失，回包就无法返回。取证时必须把两个方向分开看。',
+          '去程与回程分别由两端路由表决定，彼此没有绑定关系。PC-B 缺少回源网段的路由，或默认网关缺失，回包就无法返回。取证时必须把两个方向分开看。',
         focusNodeIds: ['srv-b', 'sw-core'],
         focusEdgeIds: ['edge-router-core', 'edge-core-server'],
         evidenceText:
-          '在真实实验里看目标主机的默认网关与目标侧路由表，确认存在回到 192.0.2.0/24 的路径。',
+          '在真实实验里看 PC-B 的默认网关与 R-EDGE 的路由表，确认存在回到 192.0.2.0/24 的路径。',
         directionHints: ['回程独立计算', '两端分别查表'],
       },
       {
         id: 'l1-ping-path-s6',
         title: '按层取证，而不是靠猜',
         plainText:
-          '先看接口状态，再看 MAC 与 ARP，再看路由与回程，最后才看策略和主机防火墙。每一层都留下能复核的证据，结论才站得住。',
+          '先看接口状态，再看 MAC 与 ARP，再看路由与回程，最后才看 PC-B 主机防火墙。每一层都留下能复核的证据，结论才站得住。',
         professionalText:
           '推荐自下而上排查：物理与接口状态、二层学习、三层地址与路由、双向可达、策略与主机过滤。只有 ping 失败这一条现象不足以定位层次，需要各层状态表形成证据链。',
         focusNodeIds: ['pc-a', 'sw-access', 'r-edge', 'srv-b', 'wan'],
@@ -197,7 +197,7 @@ export const foundationCourses: Course[] = [
         heading: '路由转发、TTL 与回程',
         paragraphs: [
           '路由器查 FIB，按最长前缀匹配确定下一跳与出接口，再重写二层封装。TTL 每经过一台路由器递减一次，归零时丢弃并回送 ICMP 超时。',
-          '目标收到请求后，回包按目标侧路由表独立选路。只有两个方向都具备可达条件，Ping 才会成功。',
+          'PC-B 收到请求后，回包按 PC-B 侧路由表独立选路。只有两个方向都具备可达条件，Ping 才会成功。',
         ],
       },
     ],
@@ -228,61 +228,69 @@ export const foundationCourses: Course[] = [
     lab: {
       platform: 'eNSP',
       devices: [
-        'PC-A（eNSP 终端，192.0.2.10/24）',
-        'PC-B（eNSP 终端，198.51.100.20/24）',
-        'S5700 接入交换机',
-        'AR2220 路由器',
-        'Server 或第三台 PC 作为目标节点',
+        'PC-A（eNSP 终端，192.0.2.10/24，默认网关 192.0.2.1）',
+        'PC-B（eNSP 终端，198.51.100.20/24，默认网关 198.51.100.1）',
+        '2 台 S5700 交换机：SW-ACCESS（接入）、SW-CORE（服务区）',
+        '1 台 AR2220 路由器：R-EDGE（园区边界）',
       ],
       versions: '以合法可用的 VRP 镜像版本为准',
       requirements: [
         '安装 eNSP 并准备合法可用的 VRP 镜像',
-        '为两台 PC 配置静态地址与默认网关',
+        '两台 S5700 保持默认 VLAN1，不做 VLAN 划分；两台 PC 分别接在各自交换机的接入端口',
+        'R-EDGE 使用 G0/0/0 接 SW-ACCESS、G0/0/1 接 SW-CORE，G0/0/2 为可选上行，本课不依赖它',
+        '为两台 PC 配置静态地址与默认网关，交换机管理地址不参与本课转发路径',
         '本实验只使用合成地址与教学拓扑，不与任何真实网络对应',
         '命令可能因 VRP 版本差异调整，以设备实际提示为准',
       ],
       addressing: [
-        'PC-A：192.0.2.10/24，默认网关 192.0.2.1',
-        'PC-B：198.51.100.20/24，默认网关 198.51.100.1',
-        'R-EDGE 接 PC-A 侧接口：192.0.2.1/24',
-        'R-EDGE 接 PC-B 侧接口：198.51.100.1/24',
-        '预留设备互联段：203.0.113.0/30，两端可用 203.0.113.1 与 203.0.113.2',
+        'PC-A · 网卡 · 192.0.2.10/24 · 默认网关 192.0.2.1，接 SW-ACCESS G0/0/1',
+        'PC-B · 网卡 · 198.51.100.20/24 · 默认网关 198.51.100.1，接 SW-CORE G0/0/1',
+        'SW-ACCESS · G0/0/1 · 二层无 IP（默认 VLAN1 access） · 对端 PC-A',
+        'SW-ACCESS · G0/0/24 · 二层无 IP（默认 VLAN1） · 对端 R-EDGE G0/0/0',
+        'SW-CORE · G0/0/1 · 二层无 IP（默认 VLAN1） · 对端 R-EDGE G0/0/1',
+        'SW-CORE · G0/0/2 · 二层无 IP（默认 VLAN1 access） · 对端 PC-B',
+        'SW-ACCESS · 管理口 · 192.0.2.11/24（图中管理地址） · 仅带外管理，不参与本课转发验证',
+        'SW-CORE · 管理口 · 198.51.100.2/24（图中管理地址） · 仅带外管理，不参与本课转发验证',
+        'R-EDGE · G0/0/0 · 192.0.2.1/24 · 接 SW-ACCESS，PC-A 默认网关',
+        'R-EDGE · G0/0/1 · 198.51.100.1/24 · 接 SW-CORE，PC-B 默认网关',
+        'R-EDGE · G0/0/2 · 203.0.113.1/30 · 可选上行，本课未配置对端，不参与验证',
       ],
       tasks: [
         {
           title: '搭建拓扑并配置地址',
           steps: [
-            '按教学图放置两台 PC、交换机与路由器并连接接口。',
+            '按教学图放置 2 台 PC、2 台 S5700 与 1 台 AR2220，按接口对应关系连接。',
             '在 PC-A 配置 192.0.2.10/24 与网关 192.0.2.1，在 PC-B 配置 198.51.100.20/24 与网关 198.51.100.1。',
-            '在路由器上配置两个接口地址并保持接口开启。',
-            '确认交换机接入端口处于 Up。',
+            '在 R-EDGE 上按下方命令块配置 G0/0/0 与 G0/0/1；G0/0/2 仅作为可选上行，可暂不启用。',
+            '两台交换机保持默认 VLAN1，确认接入端口处于 Up。',
           ],
-          observe: '记录两端接口状态与地址，确认没有地址冲突。',
+          observe: '记录两端 PC 地址、网关与 R-EDGE 接口状态，确认没有地址冲突。',
         },
         {
           title: '验证跨网段 Ping 并取证',
           steps: [
             '在 PC-A 上先 ping 网关 192.0.2.1。',
             '再 ping PC-B 的 198.51.100.20。',
-            '在 PC-A 上查看 ARP 表，确认网关映射存在。',
-            '在交换机上查看 MAC 地址表，观察 PC-A 与网关侧接口 MAC 的端口对应。',
+            '在 PC-A 上执行 arp -a，确认 192.0.2.1 的网关映射存在。',
+            '在 SW-ACCESS 与 SW-CORE 上执行 display mac-address，确认 PC 与 R-EDGE 侧 MAC 学习到正确端口。',
+            '在 R-EDGE 上执行 display arp 与 display ip routing-table，确认 192.0.2.0/24 与 198.51.100.0/24 均为直连。',
           ],
-          observe: '能通时记录各表变化；不通时记录失败发生在哪一跳。',
+          observe: '能通时记录 ARP、MAC 与路由表变化；不通时记录失败发生在哪一跳。',
         },
         {
           title: '注入回程缺失故障',
           steps: [
-            '在 PC-B 上清空默认网关，模拟目标侧没有回程出口。',
+            '在 PC-B 上删除默认网关，模拟目标侧没有回程出口。',
             '从 PC-A 再次 ping PC-B。',
-            '在 PC-B 上查看路由表与网关配置。',
-            '恢复网关配置后复测。',
+            '在 PC-B 上查看地址与网关配置，在 R-EDGE 上查看 display ip routing-table。',
+            '恢复 PC-B 的默认网关 198.51.100.1 后复测。',
           ],
-          observe: '请求能到达目标但回包无法返回，源端表现为超时。',
+          observe: '请求能到达 PC-B，但 PC-B 的回包无法交给网关，PC-A 侧表现为超时。',
         },
       ],
       commands: [
         {
-          title: '路由器接口与路由检查（VRP，命令随版本可能调整）',
+          title: 'R-EDGE 完整基础配置（VRP，命令随版本可能调整）',
           language: 'text',
           code: `system-view
 sysname R-EDGE
@@ -292,18 +300,36 @@ interface GigabitEthernet0/0/0
 interface GigabitEthernet0/0/1
  ip address 198.51.100.1 255.255.255.0
  quit
+interface GigabitEthernet0/0/2
+ ip address 203.0.113.1 255.255.255.252
+ quit
 display ip interface brief
-display ip routing-table`,
+display ip routing-table
+display arp`,
         },
         {
-          title: '交换机基础检查（VRP，命令随版本可能调整）',
+          title: '两台 S5700 基础检查（默认 VLAN1，VRP）',
           language: 'text',
           code: `system-view
 sysname SW-ACCESS
 interface GigabitEthernet0/0/1
  port link-type access
  quit
-display interface brief
+interface GigabitEthernet0/0/24
+ port link-type access
+ quit
+display port vlan
+display mac-address
+
+system-view
+sysname SW-CORE
+interface GigabitEthernet0/0/1
+ port link-type access
+ quit
+interface GigabitEthernet0/0/2
+ port link-type access
+ quit
+display port vlan
 display mac-address`,
         },
         {
@@ -319,25 +345,26 @@ tracert 198.51.100.20`,
       verification: [
         'PC-A 能 ping 通网关 192.0.2.1。',
         'PC-A 的 ARP 表中出现 192.0.2.1 对应的 MAC。',
-        'PC-A 能 ping 通 198.51.100.20，逐跳探测只经过网关一跳。',
-        '交换机 MAC 表中能看到 PC-A 的 MAC 与接入端口，以及网关侧接口 MAC 与上联端口对应。',
+        'PC-A 能 ping 通 PC-B 的 198.51.100.20，逐跳探测只经过 R-EDGE 一跳。',
+        'display mac-address 中能看到 PC-A、PC-B 与 R-EDGE 接口 MAC 学习到正确端口。',
+        'R-EDGE 的 display ip routing-table 中 192.0.2.0/24 与 198.51.100.0/24 均为直连路由。',
       ],
       expected: [
         '地址与网关正确时跨网段 Ping 通，时延为毫秒级。',
         'ARP 表先出现网关映射，再出现业务通信。',
-        '清空 PC-B 网关后，PC-A 侧表现为请求超时，而到网关的 Ping 仍正常。',
-        '恢复网关后连通性恢复。',
+        '删除 PC-B 默认网关后，PC-A 侧表现为请求超时，而到 R-EDGE 网关的 Ping 仍正常。',
+        '恢复 PC-B 默认网关后连通性恢复。',
       ],
       faults: [
-        'PC-B 默认网关为空或填成不在本网段的地址。',
-        '路由器接口地址与 PC 网段不匹配，或接口被 shutdown。',
-        '目标侧缺少回程路由或回程网关错误。',
-        '接入端口被划入错误 VLAN，导致广播域不一致。',
+        'PC-B 默认网关为空或填成不在 198.51.100.0/24 内的地址。',
+        'R-EDGE 接口地址与 PC 网段不匹配，或接口被 shutdown。',
+        'PC-B 缺少回程网关，导致回包无法返回。',
+        '交换机接入端口被划入错误 VLAN，导致广播域不一致。',
       ],
       recovery: [
-        '补齐 PC-B 默认网关并确认下一跳在 198.51.100.0/24 内。',
-        '核对路由器接口地址与掩码，执行 undo shutdown 后复测。',
-        '用 display ip routing-table 确认回程前缀存在且下一跳可达。',
+        '补齐 PC-B 默认网关 198.51.100.1，确认下一跳在 198.51.100.0/24 内。',
+        '核对 R-EDGE 两个接口的地址与掩码，执行 undo shutdown 后复测。',
+        '用 display ip routing-table 确认回程网段存在且下一跳可达。',
       ],
       status: 'guide-only',
       statusNote,
@@ -347,6 +374,7 @@ tracert 198.51.100.20`,
       {
         id: 'l1-ping-path-c1',
         kind: 'choice',
+        reviewStepIds: ['l1-ping-path-s1', 'l1-ping-path-s2'],
         prompt: 'PC-A 访问 198.51.100.20 时，ARP 请求询问的是谁的 MAC？',
         hint: '先判断两者是否在同一网段。',
         options: [
@@ -380,6 +408,7 @@ tracert 198.51.100.20`,
       {
         id: 'l1-ping-path-c2',
         kind: 'open',
+        reviewStepIds: ['l1-ping-path-s5', 'l1-ping-path-s6'],
         prompt: '接口状态都是 Up，但 PC-A ping PC-B 超时。请描述你会如何证明问题出在回程而不是去程。',
         hint: '从两端路由表、目标侧默认网关和双向探测入手。',
         explanation:
@@ -575,6 +604,7 @@ tracert 198.51.100.20`,
         '安装 eNSP 并准备合法可用的 VRP 镜像',
         '本实验只验证接口、路由与连通性，不配置任何安全产品',
         '镜像链路只作标注与观察，不接入业务转发',
+        '本课拓扑用于机制示意；实验地址以本实验列表为准，二者不要求逐节点相同',
         '命令可能因 VRP 版本差异调整，以设备实际提示为准',
       ],
       addressing: [
@@ -689,6 +719,7 @@ display ip routing-table`,
       {
         id: 'l1-read-topology-c1',
         kind: 'choice',
+        reviewStepIds: ['l1-read-topology-s5'],
         prompt: '镜像观察链路断开，业务通常会出现什么结果？',
         hint: '先判断镜像链路属于业务面还是观测面。',
         options: [
@@ -716,6 +747,7 @@ display ip routing-table`,
       {
         id: 'l1-read-topology-c2',
         kind: 'open',
+        reviewStepIds: ['l1-read-topology-s1', 'l1-read-topology-s2'],
         prompt: '一张图里有终端、交换机、路由器和防火墙。你会先看哪一层，为什么？',
         hint: '从端点、路径、域三个层次考虑。',
         explanation:
@@ -825,12 +857,12 @@ display ip routing-table`,
         id: 'l2-vlan-trunk-s6',
         title: '每个 VLAN 是独立广播域',
         plainText:
-          '不同 VLAN 之间广播不互相扩散，MAC 学习也彼此独立。打印机放在一个 VLAN，另一个 VLAN 的终端就不能直接二层访问它。',
+          '不同 VLAN 之间广播不互相扩散，MAC 学习也彼此独立。打印机放在 VLAN130，其他 VLAN 的终端不能直接二层访问它。本实验不配置三层网关，只验证同 VLAN 与 Trunk 隔离；跨 VLAN 通信需要额外 L3 网关或子接口。',
         professionalText:
-          'VLAN 把物理交换机划分成多个逻辑广播域，广播、未知单播泛洪和 MAC 学习都在各自 VLAN 内进行。跨 VLAN 通信需要三层网关。',
+          'VLAN 把物理交换机划分成多个逻辑广播域，广播、未知单播泛洪和 MAC 学习都在各自 VLAN 内进行。跨 VLAN 通信需要三层网关或子接口，本实验未配置。',
         focusNodeIds: ['print-srv', 'sw-b'],
         focusEdgeIds: ['vlan-print'],
-        evidenceText: '在真实实验里看不同 VLAN 的终端访问打印机，观察二层可达与三层可达的差别。',
+        evidenceText: '在真实实验里看不同 VLAN 的终端访问打印服务器，确认没有三层网关时二层不可达，并记录 Trunk 隔离效果。',
         directionHints: ['广播域隔离', '跨 VLAN 走三层'],
       },
     ],
@@ -893,72 +925,85 @@ display ip routing-table`,
         heading: '跨 VLAN 通信的边界',
         paragraphs: [
           'VLAN 隔离是二层属性，跨 VLAN 必须经过三层接口或网关。没有三层网关时，即使地址在同一物理设备上也无法互通。',
-          '这也是为什么 VLAN 划分后还要规划网关和路由。',
+          '本实验只验证同 VLAN 跨交换机互通与 VLAN 间二层隔离，未配置三层网关；跨 VLAN 通信需要另行规划网关或子接口。',
         ],
       },
     ],
     lab: {
       platform: 'eNSP',
       devices: [
-        '2 台 S5700 交换机',
-        '4 台 PC（办公与语音终端各两台）',
-        '1 台 Server（打印机或业务服务器）',
+        'SW-A：S5700，楼层 A 接入',
+        'SW-B：S5700，楼层 B 接入',
+        'office-a1、office-b1：办公 PC，各 1 台',
+        'voice-a1、voice-b1：语音终端，各 1 台',
+        'print-srv：打印服务器 1 台',
       ],
       versions: '以合法可用的 VRP 镜像版本为准',
       requirements: [
         '安装 eNSP 并准备合法可用的 VRP 镜像',
-        '两台交换机之间使用 Trunk 互联',
-        '终端使用静态地址，不依赖 DHCP',
+        '两台交换机之间使用 G0/0/24 作为 Trunk 互联，允许 VLAN110、120、130，PVID 保持 1',
+        '所有终端使用静态地址，本实验不配置 VLAN 三层网关',
+        '本实验只验证同 VLAN 跨交换机互通与 VLAN 间二层隔离，跨 VLAN 通信需另配 L3 网关或子接口',
         '命令可能因 VRP 版本差异调整，以设备实际提示为准',
       ],
       addressing: [
-        'VLAN 110 办公：192.0.2.0/24，网关 192.0.2.1',
-        'VLAN 120 语音：198.51.100.0/24，网关 198.51.100.1',
-        '办公终端 A1：192.0.2.11/24',
-        '办公终端 B1：192.0.2.12/24',
-        '语音终端 A1：198.51.100.11/24',
-        '语音终端 B1：198.51.100.12/24',
-        '打印服务器：192.0.2.100/24，属于 VLAN 110',
+        'office-a1 · 网卡 · 192.0.2.10/24 · VLAN110 办公，接 SW-A G0/0/1；本实验不配默认网关',
+        'office-b1 · 网卡 · 192.0.2.20/24 · VLAN110 办公，接 SW-B G0/0/1；本实验不配默认网关',
+        'voice-a1 · 网卡 · 198.51.100.10/24 · VLAN120 语音，接 SW-A G0/0/2；本实验不配默认网关',
+        'voice-b1 · 网卡 · 198.51.100.20/24 · VLAN120 语音，接 SW-B G0/0/2；本实验不配默认网关',
+        'print-srv · 网卡 · 203.0.113.50/24 · VLAN130 打印，接 SW-B G0/0/3；本实验不配默认网关',
+        'SW-A · G0/0/1 · 二层无 IP（VLAN110 access，PVID 110） · 对端 office-a1',
+        'SW-A · G0/0/2 · 二层无 IP（VLAN120 access，PVID 120） · 对端 voice-a1',
+        'SW-A · G0/0/24 · 二层无 IP（Trunk，PVID 1，allow-pass VLAN110/120/130） · 对端 SW-B G0/0/24',
+        'SW-B · G0/0/1 · 二层无 IP（VLAN110 access，PVID 110） · 对端 office-b1',
+        'SW-B · G0/0/2 · 二层无 IP（VLAN120 access，PVID 120） · 对端 voice-b1',
+        'SW-B · G0/0/3 · 二层无 IP（VLAN130 access，PVID 130） · 对端 print-srv',
+        'SW-B · G0/0/24 · 二层无 IP（Trunk，PVID 1，allow-pass VLAN110/120/130） · 对端 SW-A G0/0/24',
+        'SW-A · 管理口 · 203.0.113.11/32（图中管理地址） · 仅带外管理，不参与 VLAN 转发验证',
+        'SW-B · 管理口 · 203.0.113.12/32（图中管理地址） · 仅带外管理，不参与 VLAN 转发验证',
+        'VLAN110/120/130 · 三层网关 · 未配置 · 本实验只验证同 VLAN 与 Trunk 隔离；跨 VLAN 需另配 L3 网关或子接口',
       ],
       tasks: [
         {
           title: '创建 VLAN 并配置接入端口',
           steps: [
-            '在两台交换机上创建 VLAN 110 与 VLAN 120。',
-            '把办公终端所连端口设为 Access 并划入 VLAN 110。',
-            '把语音终端所连端口设为 Access 并划入 VLAN 120。',
-            '把打印服务器端口设为 Access 并划入 VLAN 110。',
+            '在 SW-A 与 SW-B 上创建 VLAN110、VLAN120、VLAN130。',
+            '把 SW-A 的 G0/0/1 设为 Access 并划入 VLAN110，G0/0/2 设为 Access 并划入 VLAN120。',
+            '把 SW-B 的 G0/0/1 划入 VLAN110，G0/0/2 划入 VLAN120，G0/0/3 划入 VLAN130。',
+            '确认每个 Access 端口的 PVID 与所属 VLAN 一致。',
           ],
-          observe: '确认每个 Access 端口只属于一个 VLAN，PVID 与规划一致。',
+          observe: '记录每个 Access 端口只属于一个业务 VLAN，PVID 与规划一致。',
         },
         {
-          title: '配置 Trunk 并验证两个 VLAN',
+          title: '配置 Trunk 并验证同 VLAN 与跨 VLAN',
           steps: [
-            '在两台交换机的上联端口配置 Trunk。',
-            '允许 VLAN 110 与 VLAN 120 通过。',
-            '从办公终端 ping 另一台交换机的办公终端。',
-            '从语音终端 ping 另一台交换机的语音终端。',
+            '在 SW-A 与 SW-B 的 G0/0/24 上配置 Trunk，允许 VLAN110、120、130，PVID 保持 1。',
+            '从 office-a1 ping office-b1 的 192.0.2.20，确认跨交换机同 VLAN 互通。',
+            '从 voice-a1 ping voice-b1 的 198.51.100.20，确认语音 VLAN 同样互通。',
+            '从 office-a1 ping voice-b1 的 198.51.100.20，确认没有三层网关时跨 VLAN 二层不通。',
+            '执行 display vlan、display port vlan、display mac-address，核对成员端口、Trunk 允许列表与各 VLAN 的 MAC 学习。',
           ],
-          observe: '两个 VLAN 内的终端应各自互通，跨 VLAN 不应二层互通。',
+          observe: '同 VLAN 跨交换机应互通；跨 VLAN 应不通，且 MAC 表按 VLAN 分别学习。',
         },
         {
-          title: '移除一个 VLAN 的放行并观察',
+          title: '移除 VLAN120 放行并恢复',
           steps: [
-            '在一侧 Trunk 上移除 VLAN 120 的允许。',
-            '查看端口 VLAN 信息与全局 VLAN 信息。',
-            '从语音终端再次 ping 对端语音终端。',
-            '恢复允许后复测。',
+            '在 SW-B 的 G0/0/24 上移除 VLAN120 的允许，或 shutdown SW-A 的 G0/0/2。',
+            '查看 display port vlan 与 display vlan。',
+            '从 voice-a1 再次 ping voice-b1，确认语音 VLAN 中断。',
+            '从 office-a1 ping office-b1，确认 VLAN110 不受影响。',
+            '恢复 VLAN120 放行或 undo shutdown 后复测。',
           ],
-          observe: 'VLAN 120 的连通性应中断，而 VLAN 110 不受影响。',
+          observe: 'VLAN120 跨交换机连通性中断，VLAN110 保持正常；恢复后语音 VLAN 重新互通。',
         },
       ],
       commands: [
         {
-          title: '交换机 A 的 VLAN 与 Trunk 配置（VRP，命令随版本可能调整）',
+          title: 'SW-A 完整基础配置（VRP，命令随版本可能调整）',
           language: 'text',
           code: `system-view
 sysname SW-A
-vlan batch 110 120
+vlan batch 110 120 130
 interface GigabitEthernet0/0/1
  port link-type access
  port default vlan 110
@@ -969,18 +1014,19 @@ interface GigabitEthernet0/0/2
  quit
 interface GigabitEthernet0/0/24
  port link-type trunk
- port trunk allow-pass vlan 110 120
+ port trunk pvid vlan 1
+ port trunk allow-pass vlan 110 120 130
  quit
-display port vlan
 display vlan
+display port vlan
 display mac-address`,
         },
         {
-          title: '交换机 B 的对应配置与故障注入（VRP，命令随版本可能调整）',
+          title: 'SW-B 完整基础配置（VRP，命令随版本可能调整）',
           language: 'text',
           code: `system-view
 sysname SW-B
-vlan batch 110 120
+vlan batch 110 120 130
 interface GigabitEthernet0/0/1
  port link-type access
  port default vlan 110
@@ -989,38 +1035,62 @@ interface GigabitEthernet0/0/2
  port link-type access
  port default vlan 120
  quit
+interface GigabitEthernet0/0/3
+ port link-type access
+ port default vlan 130
+ quit
 interface GigabitEthernet0/0/24
  port link-type trunk
- port trunk allow-pass vlan 110 120
+ port trunk pvid vlan 1
+ port trunk allow-pass vlan 110 120 130
+ quit
+display vlan
+display port vlan
+display mac-address`,
+        },
+        {
+          title: 'VLAN120 故障注入与恢复（VRP，命令随版本可能调整）',
+          language: 'text',
+          code: `system-view
+interface GigabitEthernet0/0/24
+ undo port trunk allow-pass vlan 120
  quit
 display port vlan
-undo port trunk allow-pass vlan 120
-display port vlan
-display vlan`,
+display vlan
+
+system-view
+interface GigabitEthernet0/0/24
+ port trunk allow-pass vlan 120
+ quit
+display port vlan`,
         },
       ],
       verification: [
-        '同一 VLAN 内跨交换机的终端能够互通。',
-        '不同 VLAN 的终端在没有三层网关时不能二层互通。',
-        'display vlan 能看到两个 VLAN 及成员端口。',
-        'display port vlan 显示 Trunk 允许列表符合规划。',
-        'display mac-address 中两个 VLAN 的 MAC 分别学习。',
+        'display vlan 能看到 VLAN110、VLAN120、VLAN130 及各自成员端口。',
+        'display port vlan 显示 SW-A 与 SW-B 的 G0/0/24 为 Trunk，允许 VLAN110、120、130，PVID 为 1。',
+        'office-a1 能 ping 通 office-b1 的 192.0.2.20，voice-a1 能 ping 通 voice-b1 的 198.51.100.20。',
+        'office-a1 ping voice-b1 的 198.51.100.20 不通，且没有三层网关时不会出现跨 VLAN 转发。',
+        'display mac-address 中 VLAN110、VLAN120、VLAN130 的 MAC 分别学习。',
       ],
       expected: [
-        'VLAN 110 与 VLAN 120 各自形成独立广播域。',
-        '移除 VLAN 120 放行后，语音终端跨交换机不通，办公终端仍通。',
+        'VLAN110、VLAN120、VLAN130 各自形成独立广播域。',
+        '移除 VLAN120 放行后，语音终端跨交换机不通，办公终端仍通。',
         '恢复允许列表后语音终端恢复互通。',
+        '打印服务器只在 SW-B 的 VLAN130 内，VLAN130 已创建并在 Trunk 允许列表中。',
       ],
       faults: [
         'VLAN 已创建但 Trunk 未放行。',
         'Access 端口 PVID 配置错误，终端进入错误 VLAN。',
         'Trunk 两端允许列表不一致。',
+        'Trunk 的 PVID 被改成业务 VLAN，未标记帧进入错误广播域。',
         '打印服务器端口被划入错误 VLAN。',
+        'G0/0/2 被 shutdown，语音 VLAN 接入中断。',
       ],
       recovery: [
         '在 Trunk 上补回缺失的允许 VLAN。',
         '核对并修正 Access 端口 PVID。',
-        '统一两端 Trunk 的允许列表与本征 VLAN 设置。',
+        '统一两端 Trunk 的允许列表与 PVID 设置。',
+        '对 shutdown 的端口执行 undo shutdown。',
       ],
       status: 'guide-only',
       statusNote,
@@ -1030,6 +1100,7 @@ display vlan`,
       {
         id: 'l2-vlan-trunk-c1',
         kind: 'choice',
+        reviewStepIds: ['l2-vlan-trunk-s4'],
         prompt: 'VLAN 已创建、终端地址正确，但跨交换机仍不通。最可能先检查什么？',
         hint: '创建与放行是两个独立条件。',
         options: [
@@ -1057,6 +1128,7 @@ display vlan`,
       {
         id: 'l2-vlan-trunk-c2',
         kind: 'open',
+        reviewStepIds: ['l2-vlan-trunk-s1', 'l2-vlan-trunk-s4'],
         prompt: '物理端口显示 Up，是否就能说明该端口所属 VLAN 一定通？请说明理由。',
         hint: '从端口状态、PVID、允许列表和 VLAN 成员四个条件考虑。',
         explanation:
@@ -1246,6 +1318,7 @@ display vlan`,
         '安装 eNSP 并准备合法可用的 VRP 镜像',
         '先在隔离环境关闭 STP 观察风险，再启用 STP 对比',
         '本实验只在隔离的教学环境中进行，不连接任何真实网络',
+        '本课拓扑用于机制示意；实验地址以本实验列表为准，二者不要求逐节点相同',
         '命令可能因 VRP 版本差异调整，以设备实际提示为准',
       ],
       addressing: [
@@ -1349,6 +1422,7 @@ display stp interface GigabitEthernet0/0/1`,
       {
         id: 'l2-loop-stp-c1',
         kind: 'choice',
+        reviewStepIds: ['l2-loop-stp-s4'],
         prompt: 'STP 中某个端口显示阻塞，最合理的解释是什么？',
         hint: '阻塞是协议主动行为还是硬件故障？',
         options: [
@@ -1376,6 +1450,7 @@ display stp interface GigabitEthernet0/0/1`,
       {
         id: 'l2-loop-stp-c2',
         kind: 'open',
+        reviewStepIds: ['l2-loop-stp-s3', 'l2-loop-stp-s5'],
         prompt: 'STP 收敛期间业务出现短暂丢包，你会如何判断这是正常收敛还是环路未消除？',
         hint: '从端口角色、MAC 表稳定性、流量曲线和恢复时间观察。',
         explanation:
@@ -1560,28 +1635,32 @@ display stp interface GigabitEthernet0/0/1`,
     ],
     lab: {
       platform: 'eNSP',
-      devices: ['2 台 AR2220 路由器', '2 台 PC'],
+      devices: ['2 台 AR2220 路由器：R-A、R-B', '2 台 PC：PC-A、PC-B'],
       versions: '以合法可用的 VRP 镜像版本为准',
       requirements: [
         '安装 eNSP 并准备合法可用的 VRP 镜像',
         '两端 PC 使用静态地址与默认网关',
+        'R-A 与 R-B 通过 203.0.113.0/30 直连，双向各配置一条静态路由',
         '本实验只使用合成地址与隔离拓扑',
         '命令可能因 VRP 版本差异调整，以设备实际提示为准',
       ],
       addressing: [
-        'PC-A：192.0.2.10/24，默认网关 192.0.2.1',
-        'PC-B：198.51.100.20/24，默认网关 198.51.100.1',
-        'R-A 接 PC-A 侧：192.0.2.1/24',
-        'R-B 接 PC-B 侧：198.51.100.1/24',
-        'R-A 与 R-B 互联：203.0.113.0/30，R-A 203.0.113.1，R-B 203.0.113.2',
+        'PC-A · 网卡 · 192.0.2.10/24 · 默认网关 192.0.2.1，接 R-A G0/0/0',
+        'PC-B · 网卡 · 198.51.100.20/24 · 默认网关 198.51.100.1，接 R-B G0/0/0',
+        'R-A · G0/0/0 · 192.0.2.1/24 · 接 PC-A，左侧业务网关',
+        'R-A · G0/0/1 · 203.0.113.1/30 · 接 R-B G0/0/1',
+        'R-B · G0/0/1 · 203.0.113.2/30 · 接 R-A G0/0/1',
+        'R-B · G0/0/0 · 198.51.100.1/24 · 接 PC-B，右侧业务网关',
+        'R-A · 静态路由 · 198.51.100.0/24 via 203.0.113.2 · 去程',
+        'R-B · 静态路由 · 192.0.2.0/24 via 203.0.113.1 · 回程',
       ],
       tasks: [
         {
           title: '配置两端地址与去程路由',
           steps: [
-            '为 PC-A 与 PC-B 配置地址和默认网关。',
-            '在 R-A 与 R-B 上配置直连接口地址。',
-            '在 R-A 上配置到 198.51.100.0/24 的静态路由，下一跳指向 R-B。',
+            '为 PC-A 配置 192.0.2.10/24 与网关 192.0.2.1，为 PC-B 配置 198.51.100.20/24 与网关 198.51.100.1。',
+            '在 R-A 与 R-B 上按命令块配置直连接口地址。',
+            '在 R-A 上配置到 198.51.100.0/24 的静态路由，下一跳指向 R-B 的 203.0.113.2。',
             '确认 R-A 路由表中出现该前缀。',
           ],
           observe: '去程路由应指向 R-B 的互联地址。',
@@ -1589,9 +1668,9 @@ display stp interface GigabitEthernet0/0/1`,
         {
           title: '补齐回程并验证双向',
           steps: [
-            '在 R-B 上配置到 192.0.2.0/24 的静态路由，下一跳指向 R-A。',
-            '从 PC-A ping PC-B。',
-            '从 PC-B 反向 ping PC-A。',
+            '在 R-B 上配置到 192.0.2.0/24 的静态路由，下一跳指向 R-A 的 203.0.113.1。',
+            '从 PC-A ping PC-B 的 198.51.100.20。',
+            '从 PC-B 反向 ping PC-A 的 192.0.2.10。',
             '记录两个方向的探测结果。',
           ],
           observe: '双向都应有路由时才能稳定互通。',
@@ -1609,7 +1688,7 @@ display stp interface GigabitEthernet0/0/1`,
       ],
       commands: [
         {
-          title: 'R-A 接口与去程静态路由（VRP，命令随版本可能调整）',
+          title: 'R-A 完整基础配置与去程静态路由（VRP，命令随版本可能调整）',
           language: 'text',
           code: `system-view
 sysname R-A
@@ -1617,26 +1696,35 @@ interface GigabitEthernet0/0/0
  ip address 192.0.2.1 255.255.255.0
  quit
 interface GigabitEthernet0/0/1
- ip address 203.0.113.1 30
+ ip address 203.0.113.1 255.255.255.252
  quit
 ip route-static 198.51.100.0 255.255.255.0 203.0.113.2
 display ip routing-table`,
         },
         {
-          title: 'R-B 接口与回程静态路由（VRP，命令随版本可能调整）',
+          title: 'R-B 完整基础配置、回程静态路由与故障注入（VRP，命令随版本可能调整）',
           language: 'text',
           code: `system-view
 sysname R-B
-interface GigabitEthernet0/0/0
- ip address 203.0.113.2 30
- quit
 interface GigabitEthernet0/0/1
+ ip address 203.0.113.2 255.255.255.252
+ quit
+interface GigabitEthernet0/0/0
  ip address 198.51.100.1 255.255.255.0
  quit
 ip route-static 192.0.2.0 255.255.255.0 203.0.113.1
 display ip routing-table
 undo ip route-static 192.0.2.0 255.255.255.0 203.0.113.1
+display ip routing-table
+ip route-static 192.0.2.0 255.255.255.0 203.0.113.1
 display ip routing-table`,
+        },
+        {
+          title: 'PC 侧双向与逐跳验证（eNSP 终端，命令随版本可能调整）',
+          language: 'text',
+          code: `ping 192.0.2.1
+ping 198.51.100.20
+tracert 198.51.100.20`,
         },
       ],
       verification: [
@@ -1644,6 +1732,7 @@ display ip routing-table`,
         'R-B 路由表出现 192.0.2.0/24，下一跳为 203.0.113.1。',
         'PC-A 与 PC-B 双向 ping 均成功。',
         '删除 R-B 回程路由后，PC-A 侧超时，且 R-B 路由表中不再出现 192.0.2.0/24。',
+        '在 PC-A 上执行 tracert 198.51.100.20，路径只经过 R-A 与 R-B 两跳（可选）。',
       ],
       expected: [
         '双向静态路由齐全时，两端互通稳定。',
@@ -1654,10 +1743,10 @@ display ip routing-table`,
         '只配置去程静态路由，遗漏回程。',
         '静态路由掩码或下一跳写错。',
         'PC 默认网关未配置或网关地址不在本网段。',
-        '互联接口地址不在同一网段。',
+        'R-A 与 R-B 的互联接口地址不在同一网段。',
       ],
       recovery: [
-        '在目标侧补回到源网段的静态路由。',
+        '在目标侧 R-B 补回到源网段的静态路由。',
         '核对目的前缀、掩码与下一跳并修正。',
         '确认两端 PC 网关与互联接口地址正确。',
       ],
@@ -1669,6 +1758,7 @@ display ip routing-table`,
       {
         id: 'l3-static-return-c1',
         kind: 'choice',
+        reviewStepIds: ['l3-static-return-s1', 'l3-static-return-s2'],
         prompt: '源端能 ping 通网关，但 ping 不通远端主机。仅凭这个现象能判定去程成功吗？',
         hint: 'ping 通网关只证明到第一跳。',
         options: [
@@ -1696,6 +1786,7 @@ display ip routing-table`,
       {
         id: 'l3-static-return-c2',
         kind: 'open',
+        reviewStepIds: ['l3-static-return-s3', 'l3-static-return-s6'],
         prompt: '去程可达但源端超时，你会先查哪张表，为什么？',
         hint: '先确认请求是否到达目标，再看目标侧回程。',
         explanation:
@@ -1769,7 +1860,7 @@ display ip routing-table`,
         id: 'l3-ospf-convergence-s3',
         title: 'SPF 算出最短路径与下一跳',
         plainText:
-          '每台路由器以自己为根，用 SPF 算法算到各网段的最短路径，得出下一跳和开销，再写入路由表。',
+          '每台路由器以自己为根，用 SPF 算法算到各网段的最短路径，得出下一跳和开销，再写入路由表。本课 R-A 到服务网段 198.51.100.0/24 的最短路径是经 G0/0/2 直连 R-C。',
         professionalText:
           'SPF 以 LSDB 为输入构造最短路径树，计算结果包含目的地、下一跳与度量。度量越小越优先，最终形成 OSPF 路由条目。',
         focusNodeIds: ['r-a', 'r-c'],
@@ -1793,9 +1884,9 @@ display ip routing-table`,
         id: 'l3-ospf-convergence-s5',
         title: '链路故障触发重新收敛',
         plainText:
-          '一条链路断开后，邻居关系会变化，相关 LSA 被更新，路由器重新跑 SPF，路由表切换到备用路径。',
+          'R-A 与 R-C 之间的直连链路断开后，邻居关系会变化，相关 LSA 被更新，R-A 重新跑 SPF，到服务网段的路由切换到经 R-B 的备用路径。',
         professionalText:
-          '链路故障导致邻居状态变化与 LSA 更新，LSDB 重新同步后触发 SPF 计算。收敛期间可能出现短暂路由缺失或次优路径。',
+          '链路故障导致邻居状态变化与 LSA 更新，LSDB 重新同步后触发 SPF 计算。本课 R-A 的 G0/0/1 已设置 ospf cost 100，正常情况下 A 到服务网优先走 A-C 直连；A-C 故障后改走 A-B-C，收敛期间可能出现短暂路由缺失或次优路径。',
         focusNodeIds: ['r-b', 'r-c'],
         focusEdgeIds: ['ospf-b-c', 'ospf-c-a'],
         evidenceText: '在真实实验里观察断开三角中的一条链路后，观察邻居状态、LSDB 变化与路由表下一跳切换。',
@@ -1805,9 +1896,9 @@ display ip routing-table`,
         id: 'l3-ospf-convergence-s6',
         title: 'Full 只说明邻居，不说明业务',
         plainText:
-          '邻居 Full 表示两台路由器交换完了链路状态信息，但业务通不通还要看路由是否学到、下一跳是否可达、目标侧是否有回程。',
+          '邻居 Full 表示两台路由器交换完了链路状态信息，但业务通不通还要看路由是否学到、下一跳是否可达、目标侧是否有回程。本课中即使邻居 Full，仍要确认 198.51.100.0/24 已宣告、下一跳可达，且 srv-b 的默认网关指向 R-C。',
         professionalText:
-          '邻居状态反映控制面关系，业务可达还依赖路由表、转发面与目标侧回程。Full 与业务可达是两个层次的结论。',
+          '邻居状态反映控制面关系，业务可达还依赖路由表、转发面与目标侧回程。Full 与业务可达是两个层次的结论。本课还要确认 R-C 已把 198.51.100.0/24 宣告进 Area 0，srv-b 的网关为 198.51.100.1。',
         focusNodeIds: ['srv-b', 'r-c'],
         focusEdgeIds: ['ospf-srv-c', 'ospf-c-a'],
         evidenceText: '在真实实验里同时看邻居状态、路由表与端到端探测，确认三者是否一致。',
@@ -1850,6 +1941,7 @@ display ip routing-table`,
         heading: 'SPF 与路由表',
         paragraphs: [
           'SPF 以本地路由器为根计算最短路径树，得到目的网段的下一跳与开销。计算结果写入路由表。',
+          '度量决定选路，本课通过 R-A G0/0/1 的 ospf cost 100 调整 A-B 方向开销，使 A 到服务网优先走 A-C 直连。',
           '路由表条目还需要有效下一跳才能进入转发。',
         ],
       },
@@ -1879,57 +1971,66 @@ display ip routing-table`,
     ],
     lab: {
       platform: 'eNSP',
-      devices: ['3 台 AR2220 路由器', '1 台 PC', '1 台 Server'],
+      devices: ['3 台 AR2220 路由器：R-A、R-B、R-C', '1 台 PC：PC-A', '1 台 Server：srv-b'],
       versions: '以合法可用的 VRP 镜像版本为准',
       requirements: [
         '安装 eNSP 并准备合法可用的 VRP 镜像',
-        '三台路由器组成三角拓扑，运行单区域 OSPF',
-        'PC 与服务器使用静态地址与默认网关',
+        '三台路由器组成三角拓扑，全部接口划入 Area 0，运行 OSPF 进程 1',
+        'R-A 的 G0/0/1 配置 ospf cost 100，使 A 到服务网段优先走 R-C 直连，A-C 故障后经 R-B 备份',
+        'PC-A 与 srv-b 使用静态地址与默认网关',
         '命令可能因 VRP 版本差异调整，以设备实际提示为准',
       ],
       addressing: [
-        'PC 网段：192.0.2.0/24，PC 192.0.2.10，网关 192.0.2.1',
-        '服务网段：198.51.100.0/24，服务器 198.51.100.20，网关 198.51.100.1',
-        'R-A 与 R-B 互联：203.0.113.4/30，R-A 203.0.113.5，R-B 203.0.113.6',
-        'R-A 与 R-C 互联：203.0.113.8/30，R-A 203.0.113.9，R-C 203.0.113.10',
-        'R-B 与 R-C 互联：203.0.113.12/30，R-B 203.0.113.13，R-C 203.0.113.14',
-        'R-A 接 PC 侧：192.0.2.1/24，R-C 接服务侧：198.51.100.1/24',
+        'PC-A · 网卡 · 192.0.2.10/24 · 默认网关 192.0.2.1，接 R-A G0/0/0',
+        'R-A · G0/0/0 · 192.0.2.1/24 · 接 PC-A，接入网段网关',
+        'R-A · G0/0/1 · 203.0.113.1/30 · 接 R-B G0/0/0，Area 0，ospf cost 100',
+        'R-A · G0/0/2 · 203.0.113.9/30 · 接 R-C G0/0/0，Area 0',
+        'R-B · G0/0/0 · 203.0.113.2/30 · 接 R-A G0/0/1，Area 0',
+        'R-B · G0/0/1 · 203.0.113.5/30 · 接 R-C G0/0/1，Area 0',
+        'R-C · G0/0/1 · 203.0.113.6/30 · 接 R-B G0/0/1，Area 0',
+        'R-C · G0/0/0 · 203.0.113.10/30 · 接 R-A G0/0/2，Area 0',
+        'R-C · G0/0/2 · 198.51.100.1/24 · 接 srv-b，服务网段网关',
+        'srv-b · 网卡 · 198.51.100.10/24 · 默认网关 198.51.100.1，接 R-C G0/0/2',
+        'R-A · ospf 1 · router-id 203.0.113.1 · Area 0',
+        'R-B · ospf 1 · router-id 203.0.113.2 · Area 0',
+        'R-C · ospf 1 · router-id 203.0.113.6 · Area 0',
       ],
       tasks: [
         {
           title: '配置接口地址与单区域 OSPF',
           steps: [
-            '为三台路由器配置三角互联接口地址。',
-            '为 R-A 与 R-C 配置终端侧接口地址。',
-            '在三台路由器上启用 OSPF 进程并划入同一区域。',
-            '把直连网段通过 network 命令宣告进 OSPF。',
+            '为三台路由器配置三角互联接口地址：R-A G0/0/1 与 R-B G0/0/0 为 203.0.113.0/30，R-A G0/0/2 与 R-C G0/0/0 为 203.0.113.8/30，R-B G0/0/1 与 R-C G0/0/1 为 203.0.113.4/30。',
+            '为 R-A 配置接入侧 G0/0/0，为 R-C 配置服务侧 G0/0/2。',
+            '在三台路由器上启用 ospf 1，全部划入 area 0，并用 network 宣告直连网段。',
+            '在 R-A 的 G0/0/1 上配置 ospf cost 100，使 A 到服务网优先走 G0/0/2 直连 R-C。',
           ],
-          observe: '三台路由器的邻居关系应逐步建立。',
+          observe: '三台路由器的邻居关系应逐步建立，R-A 到服务网段的下一跳应指向 R-C。',
         },
         {
           title: '核对邻居、LSDB 与路由',
           steps: [
-            '查看每台路由器的邻居状态。',
-            '查看 LSDB 中的 LSA 类型与数量。',
-            '查看路由表中 OSPF 路由的下一跳与开销。',
-            '从 PC ping 服务器验证业务可达。',
+            '在每台路由器上执行 display ospf peer，查看邻居状态。',
+            '执行 display ospf lsdb，查看 Area 0 中的 LSA 类型与数量。',
+            '执行 display ip routing-table，查看 198.51.100.0/24 的下一跳与开销。',
+            '从 PC-A ping srv-b 的 198.51.100.10，并执行 tracert 确认路径经过 R-C。',
           ],
-          observe: '邻居应为 Full，路由表中应出现对端业务网段。',
+          observe: '邻居应为 Full，R-A 路由表中 198.51.100.0/24 应优先指向 R-C 的 203.0.113.10。',
         },
         {
-          title: '断开三角链路观察收敛',
+          title: '断开 A-C 链路观察备份路径',
           steps: [
-            '记录当前 PC 到服务器的路径与下一跳。',
-            '断开 R-B 与 R-C 之间的链路。',
-            '查看邻居状态与 LSDB 变化。',
-            '再次查看路由表并复测业务。',
+            '记录当前 PC-A 到 srv-b 的路径与 R-A 的下一跳。',
+            '在 R-A 上 shutdown G0/0/2，断开 A-C 直连链路。',
+            '查看 R-A 的邻居状态与 LSDB 变化。',
+            '再次查看 R-A 路由表，确认 198.51.100.0/24 下一跳切换为 203.0.113.2。',
+            '从 PC-A 再次 tracert srv-b，确认路径变为 R-A → R-B → R-C；恢复 G0/0/2 后复测。',
           ],
-          observe: '路由应切换到另一条可达路径，业务短暂中断后恢复。',
+          observe: 'A-C 故障后路由切换到经 R-B 的备份路径，业务短暂中断后恢复。',
         },
       ],
       commands: [
         {
-          title: 'R-A 接口与 OSPF 配置（VRP，命令随版本可能调整）',
+          title: 'R-A 完整配置（VRP，命令随版本可能调整）',
           language: 'text',
           code: `system-view
 sysname R-A
@@ -1937,74 +2038,82 @@ interface GigabitEthernet0/0/0
  ip address 192.0.2.1 255.255.255.0
  quit
 interface GigabitEthernet0/0/1
- ip address 203.0.113.5 30
+ ip address 203.0.113.1 255.255.255.252
+ ospf cost 100
  quit
 interface GigabitEthernet0/0/2
- ip address 203.0.113.9 30
+ ip address 203.0.113.9 255.255.255.252
  quit
-ospf 1 router-id 203.0.113.5
+ospf 1 router-id 203.0.113.1
  area 0
   network 192.0.2.0 0.0.0.255
-  network 203.0.113.4 0.0.0.3
+  network 203.0.113.0 0.0.0.3
   network 203.0.113.8 0.0.0.3
+  quit
  quit
-quit
 display ospf peer
 display ospf lsdb
 display ip routing-table`,
         },
         {
-          title: 'R-B 与 R-C 的 OSPF 配置（VRP，命令随版本可能调整）',
+          title: 'R-B 完整配置（VRP，命令随版本可能调整）',
           language: 'text',
           code: `system-view
 sysname R-B
 interface GigabitEthernet0/0/0
- ip address 203.0.113.6 30
+ ip address 203.0.113.2 255.255.255.252
  quit
 interface GigabitEthernet0/0/1
- ip address 203.0.113.13 30
+ ip address 203.0.113.5 255.255.255.252
  quit
-ospf 1 router-id 203.0.113.6
+ospf 1 router-id 203.0.113.2
  area 0
+  network 203.0.113.0 0.0.0.3
   network 203.0.113.4 0.0.0.3
-  network 203.0.113.12 0.0.0.3
+  quit
  quit
-quit
-display ospf peer
-display ip routing-table
-
-system-view
-sysname R-C
-interface GigabitEthernet0/0/0
- ip address 203.0.113.10 30
- quit
-interface GigabitEthernet0/0/1
- ip address 203.0.113.14 30
- quit
-interface GigabitEthernet0/0/2
- ip address 198.51.100.1 255.255.255.0
- quit
-ospf 1 router-id 203.0.113.10
- area 0
-  network 203.0.113.8 0.0.0.3
-  network 203.0.113.12 0.0.0.3
-  network 198.51.100.0 0.0.0.255
- quit
-quit
 display ospf peer
 display ospf lsdb
 display ip routing-table`,
         },
         {
-          title: '故障注入与恢复（VRP，命令随版本可能调整）',
+          title: 'R-C 完整配置（VRP，命令随版本可能调整）',
           language: 'text',
           code: `system-view
+sysname R-C
+interface GigabitEthernet0/0/0
+ ip address 203.0.113.10 255.255.255.252
+ quit
 interface GigabitEthernet0/0/1
+ ip address 203.0.113.6 255.255.255.252
+ quit
+interface GigabitEthernet0/0/2
+ ip address 198.51.100.1 255.255.255.0
+ quit
+ospf 1 router-id 203.0.113.6
+ area 0
+  network 203.0.113.8 0.0.0.3
+  network 203.0.113.4 0.0.0.3
+  network 198.51.100.0 0.0.0.255
+  quit
+ quit
+display ospf peer
+display ospf lsdb
+display ip routing-table`,
+        },
+        {
+          title: 'A-C 链路故障注入与恢复（VRP，命令随版本可能调整）',
+          language: 'text',
+          code: `system-view
+interface GigabitEthernet0/0/2
  shutdown
  quit
 display ospf peer
 display ip routing-table
-interface GigabitEthernet0/0/1
+tracert 198.51.100.10
+
+system-view
+interface GigabitEthernet0/0/2
  undo shutdown
  quit
 display ospf peer
@@ -2012,27 +2121,32 @@ display ip routing-table`,
         },
       ],
       verification: [
-        '三台路由器的邻居状态均应达到 Full。',
-        'LSDB 中可以看到区域内各路由器与网段的 LSA。',
-        'R-A 路由表出现 198.51.100.0/24，R-C 路由表出现 192.0.2.0/24。',
-        'PC 能 ping 通服务器。',
-        '断开一条链路后路由下一跳切换，业务恢复。',
+        '三台路由器的 display ospf peer 均应显示邻居状态 Full。',
+        'display ospf lsdb 中可以看到 Area 0 内各路由器与网段的 LSA。',
+        'R-A 路由表出现 198.51.100.0/24，正常情况下下一跳指向 R-C 的 203.0.113.10（经 R-A G0/0/2 直连）。',
+        'PC-A 能 ping 通 srv-b 的 198.51.100.10，tracert 路径为 R-A → R-C。',
+        'shutdown R-A G0/0/2 后，R-A 到 198.51.100.0/24 的下一跳切换为 203.0.113.2（经 R-B），tracert 路径变为 R-A → R-B → R-C。',
+        '恢复接口后邻居重建，路由回到经 R-C 的直连路径。',
+        '邻居 Full 不代表业务可达；仍需确认 198.51.100.0/24 已宣告且 srv-b 回程网关正确。',
       ],
       expected: [
-        '单区域 OSPF 正常时邻居 Full，业务网段互相可达。',
-        '断开三角一侧后，路由改走另一条路径。',
+        '单区域 OSPF 正常时邻居 Full，PC 网段与服务网段互相可达。',
+        'R-A 的 G0/0/1 ospf cost 100 使 A-B-C 路径成本高，A 到服务网优先走 A-C。',
+        '关闭 A-C 链路后，OSPF 重新收敛，业务改走 A-B-C。',
         '恢复链路后邻居重新建立，路由回到稳定状态。',
       ],
       faults: [
         '接口地址不在同一网段导致邻居无法建立。',
         '区域号或 Hello 参数不一致。',
         'network 命令宣告范围错误，导致网段未被通告。',
-        '邻居 Full 但目标侧缺少业务网段路由。',
+        '邻居 Full 但目标侧缺少业务网段路由或 srv-b 网关错误。',
+        'R-A G0/0/1 未设置 ospf cost 100，A 到服务网可能选不到预期主路径。',
       ],
       recovery: [
         '核对互联接口地址与掩码。',
         '统一区域号与定时器参数。',
         '修正 network 宣告范围并确认路由表出现目标前缀。',
+        '确认 R-A G0/0/1 的 ospf cost 100 已生效，恢复 A-C 链路后复测。',
       ],
       status: 'guide-only',
       statusNote,
@@ -2042,6 +2156,7 @@ display ip routing-table`,
       {
         id: 'l3-ospf-convergence-c1',
         kind: 'choice',
+        reviewStepIds: ['l3-ospf-convergence-s4', 'l3-ospf-convergence-s6'],
         prompt: '邻居显示 Full，但业务仍不通。最可能的原因是哪一类？',
         hint: 'Full 属于控制面，业务还依赖路由与转发。',
         options: [
@@ -2069,6 +2184,7 @@ display ip routing-table`,
       {
         id: 'l3-ospf-convergence-c2',
         kind: 'open',
+        reviewStepIds: ['l3-ospf-convergence-s2', 'l3-ospf-convergence-s5'],
         prompt: '三角拓扑断开一条链路后，你会先看什么，按什么顺序判断是否收敛完成？',
         hint: '控制面、数据库、路由表、业务四步。',
         explanation:

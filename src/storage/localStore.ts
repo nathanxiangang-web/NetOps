@@ -46,7 +46,10 @@ function isLocalProgress(value: unknown): value is LocalProgress {
     typeof value.read === 'boolean' &&
     typeof value.challengeAttempted === 'boolean' &&
     typeof value.updatedAt === 'string' &&
-    (value.lastStepId === undefined || typeof value.lastStepId === 'string')
+    (value.lastStepId === undefined || typeof value.lastStepId === 'string') &&
+    (value.visitedStepIds === undefined ||
+      (Array.isArray(value.visitedStepIds) &&
+        value.visitedStepIds.every((stepId) => typeof stepId === 'string')))
   )
 }
 
@@ -357,7 +360,20 @@ export function saveProgress(entry: LocalProgress): LocalProgress {
   if (entry.lastStepId !== undefined && typeof entry.lastStepId !== 'string') {
     throw new NetOpsStorageError(STORAGE_ERROR_CODES.INVALID_CANVAS, '学习步骤 ID 必须是字符串')
   }
-  const next: LocalProgress = { ...entry, updatedAt: new Date().toISOString() }
+  if (
+    entry.visitedStepIds !== undefined &&
+    (!Array.isArray(entry.visitedStepIds) ||
+      entry.visitedStepIds.some((stepId) => typeof stepId !== 'string'))
+  ) {
+    throw new NetOpsStorageError(STORAGE_ERROR_CODES.INVALID_CANVAS, '已浏览步骤必须是字符串数组')
+  }
+  const visitedStepIds =
+    entry.visitedStepIds === undefined ? undefined : [...new Set(entry.visitedStepIds)]
+  const next: LocalProgress = {
+    ...entry,
+    ...(visitedStepIds === undefined ? {} : { visitedStepIds }),
+    updatedAt: new Date().toISOString(),
+  }
   const entries = getProgress().filter((item) => item.courseId !== next.courseId)
   entries.push(next)
   writeProgress(storage, entries)
@@ -381,7 +397,16 @@ export function markCourseStep(courseId: string, stepId: string): LocalProgress 
   if (typeof stepId !== 'string' || stepId.trim() === '') {
     throw new NetOpsStorageError(STORAGE_ERROR_CODES.INVALID_CANVAS, '学习步骤 ID 不能为空')
   }
-  return saveProgress({ ...findProgress(courseId), courseId, lastStepId: stepId })
+  const existing = findProgress(courseId)
+  const visited = new Set<string>(existing.visitedStepIds ?? [])
+  if (existing.lastStepId) visited.add(existing.lastStepId)
+  visited.add(stepId)
+  return saveProgress({
+    ...existing,
+    courseId,
+    lastStepId: stepId,
+    visitedStepIds: [...visited],
+  })
 }
 
 export function markCourseChallenge(courseId: string, attempted = true): LocalProgress {

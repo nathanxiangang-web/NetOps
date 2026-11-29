@@ -138,6 +138,7 @@ export interface Challenge {
   hint?: string
   options?: ChallengeOption[]
   explanation: string
+  reviewStepIds?: string[]
 }
 
 export interface SourceRef {
@@ -178,6 +179,7 @@ export interface LearningPath {
 export interface LocalProgress {
   courseId: string
   lastStepId?: string
+  visitedStepIds?: string[]
   read: boolean
   challengeAttempted: boolean
   updatedAt: string

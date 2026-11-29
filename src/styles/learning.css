@@ -1404,10 +1404,14 @@
 }
 
 .nav-step-label {
+  display: -webkit-box;
   min-width: 0;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  line-height: 1.4;
+  word-break: break-word;
 }
 
 .workbench-canvas {
@@ -2399,7 +2403,11 @@
   }
 
   .nav-step-label {
+    display: block;
     max-width: 120px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .mobile-pane-toggle {
