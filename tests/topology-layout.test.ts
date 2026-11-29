@@ -292,28 +292,42 @@ describe('拓扑布局', () => {
     expect(ceA.ip).toBe('192.0.2.10/24')
     expect(ceA.note).toContain('203.0.113.25/30')
     expect(ceA.note).toContain('65000:1')
+    expect(ceA.note).toContain('PE-1')
+    expect(ceA.note).toContain('CE 本身不配置 VRF')
+    expect(ceA.note).not.toContain('属 VPN-A，VRF-A')
 
     const ceB = getNode(topology, 'ce-b')
-    expect(ceB.ip).toBe('198.51.100.10/24')
+    expect(ceB.ip).toBe('198.51.100.10/25')
     expect(ceB.note).toContain('203.0.113.29/30')
+    expect(ceB.note).toContain('198.51.100.0/25')
     expect(ceB.note).toContain('65000:1')
+    expect(ceB.note).toContain('PE-2')
+    expect(ceB.note).toContain('CE 本身不配置 VRF')
+    expect(ceB.note).not.toContain('属 VPN-A，VRF-A')
 
     const ceC = getNode(topology, 'ce-c')
     expect(ceC.ip).toBe('192.0.2.20/24')
     expect(ceC.note).toContain('192.0.2.20/24')
+    expect(ceC.note).toContain('198.51.100.200/32')
     expect(ceC.note).not.toContain('192.0.2.10')
     expect(ceC.note).toContain('203.0.113.33/30')
     expect(ceC.note).toContain('65000:2')
+    expect(ceC.note).toContain('PE-2')
+    expect(ceC.note).toContain('CE 本身不配置 VRF')
+    expect(ceC.note).not.toContain('属 VPN-B，VRF-B')
 
     const pe1 = getNode(topology, 'pe-1')
     expect(pe1.ip).toBe('203.0.113.1/32')
     expect(pe1.note).toContain('203.0.113.26/30')
     expect(pe1.note).toContain('203.0.113.9/30')
     expect(pe1.note).toContain('65000:1')
+    expect(pe1.note).toContain('198.51.100.0/25')
+    expect(pe1.note).toContain('不建 VPN-B')
 
     const p1 = getNode(topology, 'p-1')
     expect(p1.ip).toBe('203.0.113.3/32')
     expect(p1.note).toContain('203.0.113.10/30')
+    expect(p1.note).toContain('接 PE-1 G0/0/1')
     expect(p1.note).toContain('203.0.113.13/30')
 
     const p2 = getNode(topology, 'p-2')
@@ -328,6 +342,9 @@ describe('拓扑布局', () => {
     expect(pe2.note).toContain('203.0.113.34/30')
     expect(pe2.note).toContain('65000:1')
     expect(pe2.note).toContain('65000:2')
+    expect(pe2.note).toContain('198.51.100.0/25')
+    expect(pe2.note).toContain('198.51.100.200/32')
+    expect(pe2.note).toContain('两 VRF 各有一条 192.0.2.0/24')
 
     expect(getEdge(topology, 'mpls-cea-pe1').label).toBe('接入')
     expect(getEdge(topology, 'mpls-cea-pe1').note).toContain('203.0.113.24/30')
@@ -348,15 +365,32 @@ describe('拓扑布局', () => {
     expect(getEdge(topology, 'mpls-pe2-cec').note).toContain('VPN-B')
   })
 
-  it('MPLS 实验指南中 CE-C 只使用 192.0.2.20/24 且不出现主从双地址', () => {
+  it('MPLS 实验指南同步 /25 站点、.200 探测、P-1 接口与正反例，不保留旧隔离/RT 误教学', () => {
     const course = courseById.get('l4-mpls-vpn')
     expect(course, '缺少 MPLS 课程').toBeDefined()
     const labText = [
       ...(course?.lab.addressing ?? []),
       ...(course?.lab.commands ?? []).map((command) => command.code),
+      ...(course?.lab.tasks ?? []).flatMap((task) => [task.title, ...task.steps, task.observe]),
+      ...(course?.lab.verification ?? []),
+      ...(course?.lab.expected ?? []),
+      ...(course?.lab.faults ?? []),
+      ...(course?.lab.recovery ?? []),
     ].join('\n')
     expect(labText).toContain('CE-C · G0/0/0 · 192.0.2.20/24')
     expect(labText).toContain('ip address 192.0.2.20 255.255.255.0')
+    expect(labText).toContain('CE-C · Loopback0 · 198.51.100.200/32')
+    expect(labText).toContain('ip address 198.51.100.200 255.255.255.255')
+    expect(labText).toContain('198.51.100.10/25')
+    expect(labText).toContain('ip address 198.51.100.10 255.255.255.128')
+    expect(labText).toContain('198.51.100.0/25')
+    expect(labText).toContain('P-1 · G0/0/0 · 203.0.113.10/30 · 接 PE-1 G0/0/1')
+    expect(labText).toContain('PE-1 G0/0/1')
+    expect(labText).toContain('ping -a 192.0.2.10 198.51.100.10')
+    expect(labText).toContain('ping -a 192.0.2.10 198.51.100.200')
+    expect(labText).toContain('RT 65000:2')
+    expect(labText).not.toContain('CE-A ping CE-C 的 192.0.2.20')
+    expect(labText).not.toContain('不能导入 RT 65000:2')
     expect(labText).not.toContain('192.0.2.10/24（主）')
     expect(labText).not.toContain('192.0.2.20/24（从')
     expect(labText).not.toContain('ip address 192.0.2.10 255.255.255.0 sub')

@@ -4,9 +4,11 @@
 - 日期：2026-11-29
 - 基线 `main`：`e01ff74`（V0.2 合并 commit `ef7d419`）
 - 功能分支：`feat/netops-v0.3-topology-labs`
-- 功能提交 head SHA：`fc6c61a95ab361b3fc8b84a7df078f9e36d5c9f5`
+- 功能基线 head：`fc6c61a`（功能提交）与 `be770ed`（docs 回填），历史保留
+- P1 修正：已追加到 PR #3；修正提交的 head 以 PR 页面为准，本报告不预写新 SHA
 - PR 链接：[#3](https://github.com/nathanxiangang-web/NetOps/pull/3)（OPEN、非 Draft、MERGEABLE）
-- CI run：[46165504201](https://github.com/nathanxiangang-web/NetOps/actions/runs/46165504201)
+- 历史 CI run：[46166158765](https://github.com/nathanxiangang-web/NetOps/actions/runs/46166158765)（功能基线 `fc6c61a`/`be770ed`，quality/test/browser/safety/netops-gate 全 success）
+- 最新 CI：P1 修正提交 appended 后，以 [PR #3](https://github.com/nathanxiangang-web/NetOps/pull/3) 最新 checks 为准；本报告不预写新 run 或 success
 - 合并状态：未合并 `main`
 
 ## 1. 目标与完成范围
@@ -59,6 +61,18 @@ V0.3 不扩充课程数量，重点把 13 套拓扑从“能看”推进到“�
 
 完整对照截图见 `docs/v0.3/before/`、`docs/v0.3/after/`、`docs/v0.3/after/all/`；典型链接见第 6 节。
 
+### V0.3 P1 修正（2026-11-29）
+
+本轮只修正 MPLS L3VPN 课程（拓扑、地址/实验、教学步骤、挑战）与相关测试、交付文档；未改 UI、其他四门精品课与技术架构。
+
+- P-1 接 PE-1 G0/0/1（对 P-1），PE-1 G0/0/0 保留给 CE-A；LDP 故障只注入 PE-1 G0/0/1，不动 CE-A 接入。
+- CE-B LAN 统一为 `198.51.100.0/25`（CE-B `198.51.100.10/25`）；CE-C 增加 Loopback0 `198.51.100.200/32`，作为 VPN-B 专用且与 `/25` 不重叠的探测前缀。
+- 正例改为明确源地址 `ping -a 192.0.2.10 198.51.100.10`；反例 `ping -a 192.0.2.10 198.51.100.200` 只作辅助，不再用 CE-A ping `192.0.2.20` 证明隔离。
+- 隔离证据落到 PE-2 双 VRF 的 `192.0.2.0/24` 来源、下一跳，以及 VPNv4 RD/RT `65000:1` 与 `65000:2` 的差异。
+- RT 误导入演示：给 VPN-A 追加 import RT `65000:2` 即可导入，无需本地 VPN-B VRF；`198.51.100.200/32` 通常安装，`192.0.2.0/24` 可能因本地静态更优而不安装；移除 RT 后 `.200/32` 从 PE-1 VPN-A RIB 消失；不承诺端到端 ping。
+- MPLS 第二挑战由 choice 恢复为 open（`mpls-open-rt-misimport`），删除 options，保持每课 2 挑战；`reviewStepIds` 仍为 1–2 步。
+- 明确未改 UI 与其他四门课；实验仍 `guide-only`，未新增 eNSP/EVE-NG 实机验证。
+
 ## 3. 变更清单
 
 ### A. 拓扑与画布
@@ -96,23 +110,20 @@ npm run check:boundary
 
 npm run test -- --reporter=dot
 
- Test Files  6 passed (6)
-      Tests  86 passed (86)
-   Start at  00:21:23
-   Duration  557ms (transform 520ms, setup 0ms, import 738ms, tests 97ms, environment 1.77s)
+ Test Files  7 passed (7)
+      Tests  93 passed (93)
 ```
 
 其他已验证事实：
 
-- PR CI：[run 46165504201](https://github.com/nathanxiangang-web/NetOps/actions/runs/46165504201) 的 quality/test/browser/safety/netops-gate 全部 success。
-- 9 个 Chromium E2E 用例通过（Playwright 1.65.1）。
+- 历史 PR CI：[run 46166158765](https://github.com/nathanxiangang-web/NetOps/actions/runs/46166158765) 的 quality/test/browser/safety/netops-gate 全部 success；P1 修正提交 appended 后的最新 checks 以 [PR #3](https://github.com/nathanxiangang-web/NetOps/pull/3) 为准。
+- 10 个 Chromium E2E 用例通过（Playwright 1.65.1）。
 - 13/13 课程可访问；五门共 30 个步骤逐一点击；console error 0。
 - 完整路径实测通过：课程 → 外部实验 → 挑战 → 复制为我的画布 → 新增节点 → 保存 → 重新加载，7 个节点仍在。
 - 主画布工具栏 0；全屏 zoom 115%；全屏 `toolbar/footer` 不重叠。
 - 缩放方向实测：1440 Ping 节点宽 140 → 168 → 140px。
 - V0.3 可读性测试：在 1440×900 与 1280×800 下扫描 Ping/VLAN/OSPF/MPLS 共 28 个可见边标签，节点/标签遮挡 0。
-- 边界扫描：敏感词、私有 IP、SVG、凭据、禁止路径 5 类均为 0。
-- docs 回填后复跑 `npm run check:boundary`：`[PASS] 已扫描 181 个文件（来源：git）`，5 类均 0 项。与交付时记录的 183（来源 `git+filesystem`）相差 2，原因是脚本取 `git ls-files` 与工作区遍历的并集，交付时另有 2 个未入库文件落在非忽略目录；`fc6c61a` 实际跟踪 181 个文件，本次回填工作区只剩这些已跟踪文件。
+- 边界扫描：以最后一次实际运行的 `npm run check:boundary` 为准，扫描 183 个文件（来源 `git+filesystem`），敏感词、私有 IP、SVG、凭据、禁止路径 5 类均为 0 项；本报告不再保留 181/183 两套计数。
 
 未执行项：未运行 eNSP，未运行 EVE-NG，未新增实机验证，未做 Firefox/WebKit，未做 5 人试学。以上均不写成已通过。
 
@@ -130,7 +141,7 @@ npm run test -- --reporter=dot
 
 ## 6. 截图清单与典型链接
 
-仅列实际存在文件。总计 42 张：`before/` 12 张、`after/` 主目录 17 张、`after/all/` 13 张；`after/all-13-1440.png` 为 13 图联系表，已包含在 `after/` 主目录 17 张中。
+仅列实际存在文件。总计 43 张：`before/` 12 张、`after/` 主目录 18 张、`after/all/` 13 张；`after/all-13-1440.png` 为 13 图联系表，已包含在 `after/` 主目录 18 张中。
 
 ### `docs/v0.3/before/`（12 张）
 
@@ -138,11 +149,11 @@ npm run test -- --reporter=dot
 
 典型：[Ping 1440](v0.3/before/ping-1440.png)、[Ping 1280](v0.3/before/ping-1280.png)、[Ping 390](v0.3/before/ping-390.png)、[MPLS 1440](v0.3/before/mpls-1440.png)、[OSPF 1440](v0.3/before/ospf-1440.png)、[全屏看图](v0.3/before/fullscreen-1440.png)、[自由画布](v0.3/before/canvas-1440.png)。
 
-### `docs/v0.3/after/`（17 张）
+### `docs/v0.3/after/`（18 张）
 
-`all-13-1440.png`、`canvas-1440.png`、`fullscreen-1440.png`、`mpls-1280.png`、`mpls-1440.png`、`mpls-390-canvas.png`、`mpls-390.png`、`ospf-1280.png`、`ospf-1440.png`、`ping-1280.png`、`ping-1440.png`、`ping-390-canvas.png`、`ping-390.png`、`static-1280.png`、`static-1440.png`、`vlan-1280.png`、`vlan-1440.png`。
+`all-13-1440.png`、`canvas-1440.png`、`fullscreen-1440.png`、`mpls-1280.png`、`mpls-1440.png`、`mpls-390-canvas.png`、`mpls-390.png`、`mpls-lab-1440.png`、`ospf-1280.png`、`ospf-1440.png`、`ping-1280.png`、`ping-1440.png`、`ping-390-canvas.png`、`ping-390.png`、`static-1280.png`、`static-1440.png`、`vlan-1280.png`、`vlan-1440.png`。
 
-典型：[Ping 1440](v0.3/after/ping-1440.png)、[Ping 1280](v0.3/after/ping-1280.png)、[Ping 390](v0.3/after/ping-390.png)、[VLAN 1440](v0.3/after/vlan-1440.png)、[静态路由 1440](v0.3/after/static-1440.png)、[OSPF 1440](v0.3/after/ospf-1440.png)、[MPLS 1440](v0.3/after/mpls-1440.png)、[MPLS 390](v0.3/after/mpls-390.png)、[全屏看图](v0.3/after/fullscreen-1440.png)、[自由画布](v0.3/after/canvas-1440.png)、[13 图联系表](v0.3/after/all-13-1440.png)。
+典型：[Ping 1440](v0.3/after/ping-1440.png)、[Ping 1280](v0.3/after/ping-1280.png)、[Ping 390](v0.3/after/ping-390.png)、[VLAN 1440](v0.3/after/vlan-1440.png)、[静态路由 1440](v0.3/after/static-1440.png)、[OSPF 1440](v0.3/after/ospf-1440.png)、[MPLS 1440](v0.3/after/mpls-1440.png)、[MPLS P1 实验 1440](v0.3/after/mpls-lab-1440.png)、[MPLS 390](v0.3/after/mpls-390.png)、[全屏看图](v0.3/after/fullscreen-1440.png)、[自由画布](v0.3/after/canvas-1440.png)、[13 图联系表](v0.3/after/all-13-1440.png)。
 
 ### `docs/v0.3/after/all/`（13 张）
 
@@ -186,10 +197,10 @@ npm run test -- --reporter=dot
 | --- | --- |
 | 本地预览 | [http://127.0.0.1:8080/](http://127.0.0.1:8080/)（需本地 `npm run preview -- --port 8080 --strictPort` 启动，非公网部署） |
 | PR | [#3](https://github.com/nathanxiangang-web/NetOps/pull/3)（OPEN、非 Draft、MERGEABLE，未合并） |
-| CI | [run 46165504201](https://github.com/nathanxiangang-web/NetOps/actions/runs/46165504201)（quality/test/browser/safety/netops-gate 全 success） |
-| 截图目录 | [docs/v0.3/before/](v0.3/before/) 12 张、[docs/v0.3/after/](v0.3/after/) 17 张、[docs/v0.3/after/all/](v0.3/after/all/) 13 张 |
+| CI | [run 46166158765](https://github.com/nathanxiangang-web/NetOps/actions/runs/46166158765)（功能基线与 docs 回填历史 CI，quality/test/browser/safety/netops-gate 全 success；P1 修正最新 checks 见 PR #3） |
+| 截图目录 | [docs/v0.3/before/](v0.3/before/) 12 张、[docs/v0.3/after/](v0.3/after/) 18 张、[docs/v0.3/after/all/](v0.3/after/all/) 13 张 |
 | 内容校订 | [docs/CONTENT-REVIEW-V0.3.md](CONTENT-REVIEW-V0.3.md)：五门统一、13 套布局、8 门差异、26 挑战统计 |
 | 知识矩阵 | [docs/KNOWLEDGE-MATRIX-V0.3.md](KNOWLEDGE-MATRIX-V0.3.md)：27 份解析聚合覆盖与 12 个候选 |
 | 实验记录 | [docs/lab-results/signature-openssl-3.0.13.txt](lab-results/signature-openssl-3.0.13.txt)：既有数字签名实验真实记录 |
 
-本报告回填时功能提交 head 为 `fc6c61a95ab361b3fc8b84a7df078f9e36d5c9f5`；该提交的 PR CI [run 46165504201](https://github.com/nathanxiangang-web/NetOps/actions/runs/46165504201) 五个 job 全部 success，PR [#3](https://github.com/nathanxiangang-web/NetOps/pull/3) 保持 OPEN、非 Draft、MERGEABLE，未合并 `main`。docs-only 回填提交之后，最新 head 与 checks 以 [PR #3](https://github.com/nathanxiangang-web/NetOps/pull/3) 页面为准。
+功能基线提交 `fc6c61a` 与 docs 回填 `be770ed` 的历史保留；其历史 PR CI [run 46166158765](https://github.com/nathanxiangang-web/NetOps/actions/runs/46166158765) 五个 job 全部 success，PR [#3](https://github.com/nathanxiangang-web/NetOps/pull/3) 保持 OPEN、非 Draft、MERGEABLE，未合并 `main`。P1 修正已追加到 PR #3，最新 head 与 checks 以 [PR #3](https://github.com/nathanxiangang-web/NetOps/pull/3) 页面为准；本报告不预写新 SHA 或新 CI success。

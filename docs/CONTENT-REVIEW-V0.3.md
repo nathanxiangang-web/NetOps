@@ -25,9 +25,21 @@ V0.3 把“图即实验”定义为同一门课内的**同一份合成案例**�
 | `l2-vlan-trunk` | 7 节点：SW-A、SW-B、A 座办公/语音、B 座办公/语音、共享打印。VLAN110=`192.0.2.0/24`、VLAN120=`198.51.100.0/24`、VLAN130=`203.0.113.0/24`；`G0/0/24` Trunk `allow 110/120/130`、`PVID 1`。 | SW-A/SW-B 创建 VLAN110/120/130，Access 端口按 VLAN 划入；Trunk 允许三 VLAN、PVID 1。验证同 VLAN 跨交换机互通、跨 VLAN 二层不通、`display vlan`、`display port vlan`、`display mac-address`。故障为移除 VLAN120 放行，观察语音 VLAN 中断而 VLAN110 正常，再恢复。 | 设备、接口、VLAN ID、PVID、允许列表与实验地址统一；打印/语音地址与实验规划一致；明确本实验不配三层网关，跨 VLAN 需另配。 | `guide-only`（eNSP） |
 | `l3-static-return` | 4 节点：PC-A、R-A、R-B、PC-B。PC-A `192.0.2.10/24` GW `192.0.2.1`；PC-B `198.51.100.20/24` GW `198.51.100.1`；互联 `203.0.113.0/30`，R-A `.1`、R-B `.2`。 | R-A 配置 `ip route-static 198.51.100.0 255.255.255.0 203.0.113.2`；R-B 配置 `ip route-static 192.0.2.0 255.255.255.0 203.0.113.1`。验证双向 ping、`tracert`、两端路由表。故障为删除 R-B 回程，观察 PC-A 侧超时、目标侧反向探测仍可能到达，再恢复。 | PC-B 由 `198.51.100.10/24` 统一为 `198.51.100.20/24`；互联与双向静态路由和实验一致；保留 FIB 最长前缀与控制面选路的区分。 | `guide-only`（eNSP） |
 | `l3-ospf-convergence` | 5 节点：R-A、R-B、R-C、PC-A、srv-b。Router ID `.1/.2/.6`；三角互联 `203.0.113.0/30`、`203.0.113.4/30`、`203.0.113.8/30`；PC-A `192.0.2.10/24` GW `192.0.2.1`；srv-b `198.51.100.10/24` GW `198.51.100.1`；R-A `G0/0/1` `ospf cost 100`。 | 三台路由器配置接口与单区域 OSPF（`area 0`）；R-A 接入侧、R-C 服务侧一并宣告。验证 `display ospf peer`、`display ospf lsdb`、`display ip routing-table`、`tracert`。故障为在 R-A 上 `shutdown G0/0/2` 断开 A-C 直连，确认下一跳切到 R-B、路径改为 R-A→R-B→R-C，再恢复。 | 拓扑网段、Router ID、Area、cost 100 与实验配置统一；把 Full 与端到端可达分开说明；补足三角备份路径的验证证据。 | `guide-only`（eNSP） |
-| `l4-mpls-vpn` | 7 节点：CE-A、PE-1、P-1、P-2、PE-2、CE-B、CE-C。VPN-A：CE-A `192.0.2.0/24`、CE-B `198.51.100.0/24`；VPN-B：CE-C `192.0.2.0/24`；Loopback `.1`–`.4`；互联 `/30` 为 `.8/.12/.16/.24/.28/.32`；RD/RT `65000:1`、`65000:2`。 | P-1/P-2/PE-1/PE-2/CE 完整配置：VRF、RD/RT、静态导入、VPNv4 IBGP、LDP。验证各 VRF 路由、`display bgp vpnv4 all routing-table`、`display mpls ldp session`、VPN-A 内站点互通、VPN-B 同前缀隔离。故障为 RT 不匹配与 `undo mpls ldp`，观察 VPN 路由与 LDP 会话变化后恢复。 | CE-C 只使用 `192.0.2.20/24`，删除主从双地址写法；P-1 不再误标 `203.0.113.2/24`；独立 Loopback 与点到点 `/30` 分离；PE-2 增设双 VRF 区域；RD/RT 与租户一一对应。 | `guide-only`（eNSP） |
+| `l4-mpls-vpn` | 7 节点：CE-A、PE-1、P-1、P-2、PE-2、CE-B、CE-C。VPN-A：CE-A `192.0.2.0/24`、CE-B `198.51.100.0/25`；VPN-B：CE-C `192.0.2.0/24` 与 Loopback0 `198.51.100.200/32`；Loopback `.1`–`.4`；互联 `/30` 为 `.8/.12/.16/.24/.28/.32`；RD/RT `65000:1`、`65000:2`；P-1 接 PE-1 `G0/0/1`。 | P-1/P-2/PE-1/PE-2/CE 完整配置：VRF、RD/RT、静态导入、VPNv4 IBGP、LDP。正例 `ping -a 192.0.2.10 198.51.100.10`；反例 `ping -a 192.0.2.10 198.51.100.200` 只作辅助；隔离证据用 PE-2 双 VRF 的 `192.0.2.0/24` 来源/下一跳与 VPNv4 RD/RT。故障分开：RT 误导入（VPN-A 追加 import RT `65000:2`，无需本地 VPN-B VRF，最终 RIB 受优先级影响）与 PE-1 `G0/0/1` 的 `undo mpls ldp`。 | CE-B 统一 `198.51.100.0/25`；CE-C 增加 `.200/32` 探测前缀；正例改明确源地址；P-1 接 PE-1 `G0/0/1`；PE-2 双 VRF 证据补全；第二挑战恢复 open。 | `guide-only`（eNSP） |
 
 五门合计 30 个步骤，均已逐一点击核对标题、焦点节点/连线与右栏内容；实验状态全部按 `guide-only` 展示，页面不写“已实机”。
+
+### 2.1 P1 修正已关闭（2026-11-29）
+
+MPLS P1 复核项已在本次修正中关闭，修正范围仅限 MPLS 课程、其拓扑、测试与交付文档；未改 UI、其他四门精品课与技术架构：
+
+- CE-B LAN 统一为 `198.51.100.0/25`；CE-C 增加 Loopback0 `198.51.100.200/32` 作为 VPN-B 专用探测前缀，与 `/25` 不重叠。
+- 正例使用明确源地址 `ping -a 192.0.2.10 198.51.100.10`；跨 VPN 反例 `ping -a 192.0.2.10 198.51.100.200` 只作辅助，不再用 CE-A ping `192.0.2.20` 证明隔离。
+- 隔离证据落在 PE-2 双 VRF 的 `192.0.2.0/24` 来源/下一跳与 VPNv4 RD/RT `65000:1`/`65000:2`。
+- RT 误导入演示：给 VPN-A 追加 import RT `65000:2` 即可导入，无需本地 VPN-B VRF；`198.51.100.200/32` 通常安装，`192.0.2.0/24` 可能因本地静态更优不安装；移除 RT 后 `.200/32` 消失；不承诺端到端 ping。
+- LDP 故障只注入 PE-1 `G0/0/1`，不动 CE-A 接入的 `G0/0/0`。
+- MPLS 第二挑战由 choice 恢复为 open（`mpls-open-rt-misimport`），删除 options，保持每课 2 挑战与 1–2 步回看。
+- 实验仍为 `guide-only`，未新增 eNSP/EVE-NG 实机验证。
 
 ## 3. 13 套拓扑布局表
 
@@ -120,10 +132,10 @@ npm run check:boundary
        敏感词 0 项 / 私有IP 0 项 / SVG 0 项 / 凭据 0 项 / 路径 0 项
 
 npm run test -- --reporter=dot
-Test Files  6 passed (6)
-Tests       86 passed (86)
+Test Files  7 passed (7)
+Tests       93 passed (93)
 ```
 
-Playwright Chromium E2E 9/9 通过；V0.3 可读性测试在 1440×900 与 1280×800 下扫描 Ping/VLAN/OSPF/MPLS 共 28 个可见边标签，节点/标签遮挡 0。
+Playwright Chromium E2E 10/10 通过；V0.3 可读性测试在 1440×900 与 1280×800 下扫描 Ping/VLAN/OSPF/MPLS 共 28 个可见边标签，节点/标签遮挡 0。
 
 `tests/topology-layout.test.ts` 覆盖 13 套 topologyId、节点/边引用、节点不重叠、区域包裹、包围盒 `≤720×580`、五门地址/接口/标签同步；`tests/learning.test.ts` 覆盖 `visitedStepIds`、`reached-end` 与挑战关联步骤。本文不修改 `docs/PROJECT-STATE.md`、`蓝图.md`、`AGENTS.md`、`docs/V0.3-PLAN.md`，不提交 git。

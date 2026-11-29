@@ -485,6 +485,37 @@ test('V0.3 拓扑可读性：分区、标签避让、缩放与窄屏聚焦', asy
   expect(external, `页面不应访问外部网络：${external.join(', ')}`).toEqual([])
 })
 
+test('MPLS P1 回归：实验含 /25、.200、PE-1 G0/0/1 与 RT 65000:2，挑战第 2 题为开放题', async ({ page }) => {
+  const external = trackExternalRequests(page)
+  await page.goto('/#/learn/l4-mpls-vpn')
+  await expect(page.locator('h1.course-title')).toContainText('租户')
+
+  await page.getByRole('tab', { name: '外部实验' }).click()
+  const detail = page.locator('.detail-panel')
+  await expect(detail).toContainText('198.51.100.0/25')
+  await expect(detail).toContainText('198.51.100.200/32')
+  await expect(detail).toContainText('PE-1 G0/0/1')
+  await expect(detail).toContainText('RT 65000:2')
+  await expect(detail).not.toContainText('ping -a 192.0.2.10 192.0.2.20')
+
+  await page.getByRole('tab', { name: '挑战' }).click()
+  const challenges = page.locator('.challenge-card')
+  await expect(challenges).toHaveCount(2)
+  const firstChallenge = challenges.first()
+  const correctOption = firstChallenge.locator('.challenge-option').filter({ hasText: 'PE-2 两个 VRF' })
+  await expect(correctOption).toBeVisible()
+  await expect(correctOption).toContainText('VPN-A')
+  await expect(correctOption).toContainText('VPN-B')
+  await expect(correctOption).toContainText('RD/RT/下一跳')
+
+  const secondChallenge = challenges.nth(1)
+  await expect(secondChallenge.locator('.challenge-kind')).toContainText('开放题')
+  await expect(secondChallenge.locator('.challenge-hint')).toContainText('RT 65000:2')
+  await expect(secondChallenge.locator('.challenge-option')).toHaveCount(0)
+
+  expect(external, `页面不应访问外部网络：${external.join(', ')}`).toEqual([])
+})
+
 test('首页新会话默认深色主题（1440x1000）', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 })
   await page.goto('/')

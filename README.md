@@ -6,7 +6,7 @@ NetOps 是中文优先的网络拓扑学习与个人知识整理网站：用独�
 
 ## 当前状态
 
-V0.3 专业拓扑与可跟做实验版（version `0.3.0`）功能完成，Ready [PR #3](https://github.com/nathanxiangang-web/NetOps/pull/3) 已创建（OPEN、非 Draft、MERGEABLE）；功能提交 [`fc6c61a`](https://github.com/nathanxiangang-web/NetOps/commit/fc6c61a95ab361b3fc8b84a7df078f9e36d5c9f5)，位于分支 `feat/netops-v0.3-topology-labs`，基线 `main` 为 `e01ff74`（V0.2 合并 commit `ef7d419`）。PR CI [run 46165504201](https://github.com/nathanxiangang-web/NetOps/actions/runs/46165504201) 的 quality/test/browser/safety/netops-gate 全部 success；**未合并 `main`**。docs 回填后有一次 docs-only 提交，最新 head 与 checks 以 [PR #3](https://github.com/nathanxiangang-web/NetOps/pull/3) 页面为准。实际测试、截图与缺口见 [docs/DELIVERY-V0.3.md](docs/DELIVERY-V0.3.md)。
+V0.3 专业拓扑与可跟做实验版（version `0.3.0`）功能完成，Ready [PR #3](https://github.com/nathanxiangang-web/NetOps/pull/3) 已创建（OPEN、非 Draft、MERGEABLE）；P1 修正已追加到 PR #3，位于分支 `feat/netops-v0.3-topology-labs`，基线 `main` 为 `e01ff74`（V0.2 合并 commit `ef7d419`）。功能基线提交 [`fc6c61a`](https://github.com/nathanxiangang-web/NetOps/commit/fc6c61a95ab361b3fc8b84a7df078f9e36d5c9f5) 与 docs 回填 `be770ed` 的历史保留，其历史 CI [run 46166158765](https://github.com/nathanxiangang-web/NetOps/actions/runs/46166158765) 的 quality/test/browser/safety/netops-gate 全部 success；**未合并 `main`**。P1 修正提交追加之后的 head 与最新 CI checks 以 [PR #3](https://github.com/nathanxiangang-web/NetOps/pull/3) 页面为准。实际测试、截图与缺口见 [docs/DELIVERY-V0.3.md](docs/DELIVERY-V0.3.md)。
 
 历史：V0.2 学习体验提升版（version `0.2.0`）已 squash merge 业务 commit `ef7d419`，[main CI #7](https://github.com/nathanxiangang-web/NetOps/actions/runs/46158610841) 五项成功；V0.2 细节见 [docs/DELIVERY-V0.2.md](docs/DELIVERY-V0.2.md)。V0.1 初始集成 MVP 已交付，业务合并 commit `99966c6`，[main CI #3](https://github.com/nathanxiangang-web/NetOps/actions/runs/46149000425) 成功；V0.1 细节见 [docs/DELIVERY-V0.1.md](docs/DELIVERY-V0.1.md)。
 
@@ -15,6 +15,7 @@ V0.3 专业拓扑与可跟做实验版（version `0.3.0`）功能完成，Ready 
 - 学习首页、课程目录、课程工作台，以及开放 L1–L5 主线与继续学习进度卡；
 - 13 套拓扑逐图手工布局：区域包裹节点、边标签避让、节点 + 区域包围盒均 `≤720×580`；
 - 五门精品课 Ping、VLAN/Trunk、静态路由、OSPF、MPLS 统一“图—设备—接口—IP—理论—配置—验证—故障”；
+- MPLS P1 修正：CE-B 使用 `198.51.100.0/25`、CE-C 增加 `198.51.100.200/32` 探测前缀，正例用明确源地址 `ping -a`，隔离证据落到 PE 双 VRF 与 VPNv4 的 RD/RT/下一跳，RT 误导入（无需本地 VPN-B VRF，最终 RIB 受优先级影响）与 LDP 故障分开验证；
 - 紧凑课程主屏：最大化拓扑、左右栏可收、右侧五页签、完成卡、对象关系卡与方向键切步；
 - 课程步骤高亮、通俗讲解与专业理论双层阅读、外部实验指导、挑战题、1–2 步关联回看、复制为个人画布；
 - 进度区分 `visitedStepIds`：浏览全部步骤才显示完成卡，只到末步显示“已到末步”；
@@ -103,8 +104,8 @@ npm run preview -- --port 8080 --strictPort
 | --- | --- |
 | `npm run lint` | ESLint，零警告 |
 | `npm run typecheck` | `vue-tsc --noEmit` 类型检查 |
-| `npm run test` | Vitest 单元测试（6 个文件、86 个用例） |
-| `npm run test:e2e` | Playwright + Chromium 端到端测试（9 个用例） |
+| `npm run test` | Vitest 单元测试（7 个文件、93 个用例） |
+| `npm run test:e2e` | Playwright + Chromium 端到端测试（10 个用例） |
 | `npm run build` | 类型检查并生成 `dist/` |
 | `npm run verify` | 依次执行 lint、typecheck、test、build |
 | `npm run check:boundary` | 公共边界检查：敏感词、私有地址、SVG 危险内容、凭据与参考素材路径 |
@@ -150,7 +151,7 @@ repo/
 - **E2E 仅 Chromium**：未覆盖 Firefox/WebKit；未做 5 人真实试学，无学习效果数据。
 - **实验状态**：12 门 `guide-only` + 1 门 `verified`；唯一 `verified` 为 `l5-signature` 的 OpenSSL 3.0.13 隔离记录（2026-11-28），V0.3 未运行 eNSP/EVE-NG，未新增实机验证。
 - **图标许可文本未随附**：19 个图标与 `iconId` 未更换，V0.3 不因普通教学图标许可文本返工；授权状态按 [docs/ASSETS.md](docs/ASSETS.md) 记录。
-- **V0.3 未合并 `main`**：功能提交 `fc6c61a`，PR #3 为 OPEN、非 Draft、MERGEABLE；docs 回填后最新 head 与 checks 以 PR 页面为准。
+- **V0.3 未合并 `main`**：功能基线 `fc6c61a`/`be770ed` 历史保留，P1 修正已追加，PR #3 为 OPEN、非 Draft、MERGEABLE；最新 head 与 checks 以 PR 页面为准。
 
 ## 文档入口
 
@@ -167,6 +168,6 @@ repo/
 - [AGENTS.md](AGENTS.md)：协作约定
 - [docs/PROJECT-STATE.md](docs/PROJECT-STATE.md)：项目进度唯一状态源
 - [PR #3](https://github.com/nathanxiangang-web/NetOps/pull/3)：V0.3 Ready PR（OPEN、非 Draft、MERGEABLE，未合并）
-- [CI run 46165504201](https://github.com/nathanxiangang-web/NetOps/actions/runs/46165504201)：V0.3 PR CI（quality/test/browser/safety/netops-gate 全 success）
+- [CI run 46166158765](https://github.com/nathanxiangang-web/NetOps/actions/runs/46166158765)：功能基线与 docs 回填的历史 CI（quality/test/browser/safety/netops-gate 全 success）；P1 修正最新 checks 见 [PR #3](https://github.com/nathanxiangang-web/NetOps/pull/3)
 - [PR #2](https://github.com/nathanxiangang-web/NetOps/pull/2)：V0.2 Ready PR（历史，已合并）
 - [CI run 46152535360](https://github.com/nathanxiangang-web/NetOps/actions/runs/46152535360)：V0.2 PR CI（历史）
