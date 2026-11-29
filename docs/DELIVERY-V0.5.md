@@ -4,9 +4,9 @@
 - 日期：2026-11-29
 - 基线 `main`：`7c4df0f`（V0.4 合并业务 commit `7a30b9c`）
 - 功能分支：`feat/netops-v0.5-operations-labs`
-- 功能 head：待提交后生成（占位；提交后以实际 commit 为准）
-- PR：待创建（占位；未生成 PR 链接）
-- CI：待触发（占位；未生成 run 链接）
+- 功能 head：`9143d3c`（feat: deliver NetOps V0.5 operations labs）
+- PR：[#5](https://github.com/nathanxiangang-web/NetOps/pull/5)（Ready，未合并）
+- CI：[run 46263576347](https://github.com/nathanxiangang-web/NetOps/actions/runs/46263576347)（quality / test / browser / safety / netops-gate 全部 success）
 - 合并状态：未合并 `main`
 
 ## 1. 目标与完成范围
@@ -175,7 +175,7 @@ obs-390.png
 7. **E2E 仅 Chromium**：未覆盖 Firefox/WebKit；未做 5 人真实试学，无学习效果数据。
 8. **18 ≠ 27**：18 门课程不是 27 份解析的逐图映射；知识矩阵是聚合覆盖，不声称 HCIE 全覆盖。
 9. **P2 只同步文字与判据**：HA 的上游回程仍是手工 `.1/.2` 切换，不是自动路由联动；Firewall 命令受镜像版本影响。
-10. **V0.5 未合并 `main`**：head/PR/CI 尚未生成；提交与 PR 创建后以实际页面为准，本文不记录未发生的 SHA 或 run。
+10. **V0.5 未合并 `main`**：head `9143d3c`、PR #5 与 CI run 46263576347 已生成；合并由项目负责人/架构师决定，本文不代替合并动作。
 
 ## 8. 回退
 
@@ -202,8 +202,9 @@ obs-390.png
 | 项目 | 链接/位置 |
 | --- | --- |
 | 本地预览 | [http://127.0.0.1:8080/](http://127.0.0.1:8080/)（当前 HTTP 200；需本地 `npm run preview -- --port 8080 --strictPort` 启动，非公网部署） |
-| PR | 待创建（占位；提交后回填链接） |
-| CI | 待触发（占位；创建 PR 后回填 run 链接） |
+| head | [`9143d3c`](https://github.com/nathanxiangang-web/NetOps/commit/9143d3c) |
+| PR | [#5](https://github.com/nathanxiangang-web/NetOps/pull/5) |
+| CI | [run 46263576347](https://github.com/nathanxiangang-web/NetOps/actions/runs/46263576347)：5 项全部 success |
 | 分支 | `feat/netops-v0.5-operations-labs`（未合并） |
 | 截图目录 | [docs/v0.5/after/](v0.5/after/) 22 张 |
 | 内容校订 | [docs/CONTENT-REVIEW-V0.5.md](CONTENT-REVIEW-V0.5.md)：四门统一表、P2 三项、13 门标准与兼容 |
@@ -212,4 +213,4 @@ obs-390.png
 | 既有签名记录 | [docs/lab-results/signature-openssl-3.0.13.txt](lab-results/signature-openssl-3.0.13.txt)：唯一 `verified` 实验 |
 | 内容地图 | [docs/CONTENT-MAP.md](CONTENT-MAP.md)：18 门课程、7 条路径、20 项公共主题 |
 
-V0.5 分支当前未合并 `main`；head、PR 与 CI 尚未生成，提交与 PR 创建后以实际页面为准，不记录未发生的 SHA/run。
+V0.5 分支当前未合并 `main`；PR #5 的 head 为 `9143d3c`，CI run 46263576347 五项 success，以 PR 页面最新 checks 为准。

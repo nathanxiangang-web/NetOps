@@ -6,7 +6,7 @@ NetOps 是中文优先的网络拓扑学习与个人知识整理网站：用独�
 
 ## 当前状态
 
-V0.5 基础协议补齐与网络运维观测版（version `0.5.0`）位于分支 `feat/netops-v0.5-operations-labs`，基线 `main` 为 `7c4df0f`（V0.4 合并业务 commit `7a30b9c`）。**未合并 `main`**；功能 head、PR 与 CI 尚未生成，提交与 PR 创建后以实际页面为准。本版不修改既有前端架构、19 个蓝色图标或本地存储格式。
+V0.5 基础协议补齐与网络运维观测版（version `0.5.0`）由 [PR #5](https://github.com/nathanxiangang-web/NetOps/pull/5) 交付，head `9143d3c`，基线 `main` 为 `7c4df0f`（V0.4 合并业务 commit `7a30b9c`）。**未合并 `main`**；CI [run 46263576347](https://github.com/nathanxiangang-web/NetOps/actions/runs/46263576347) 五项全部 success。本版不修改既有前端架构、19 个蓝色图标或本地存储格式。
 
 本版实际规模：18 门已发布课程 / 18 套合成拓扑 / 108 个图解步骤 / 36 个挑战 / 7 条学习路径 / 67 个 `topicId` / 20 项公共主题（19 项已覆盖，5G 留空）；层级为 L1 2、L2 2、L3 4、L4 5、L5 5。13 门达到“图即实验”内容标准，实验状态为 17 门 `guide-only` + 1 门 `verified`（`l5-signature`）。测试为 Vitest 9 个文件、117 个用例，Chromium E2E 12/12。
 
@@ -169,7 +169,7 @@ repo/
 - **E2E 仅 Chromium**：未覆盖 Firefox/WebKit；未做 5 人真实试学，无学习效果数据。
 - **实验状态**：17 门 `guide-only` + 1 门 `verified`；唯一 `verified` 为 `l5-signature` 的 OpenSSL 3.0.13 隔离记录（2026-11-28），V0.5 未运行 eNSP/EVE-NG，未新增实机验证。
 - **图标许可文本未随附**：19 个图标与 `iconId` 未更换，V0.5 不因普通教学图标许可文本返工；授权状态按 [docs/ASSETS.md](docs/ASSETS.md) 记录。
-- **V0.5 未合并 `main`**：分支 `feat/netops-v0.5-operations-labs` 尚未创建 PR，head/CI 待生成，以实际提交与 PR 页面为准。
+- **V0.5 未合并 `main`**：分支 `feat/netops-v0.5-operations-labs` 已提交为 PR #5（head `9143d3c`），CI run 46263576347 五项 success；是否合并由项目负责人/架构师决定。
 
 ## 文档入口
 
