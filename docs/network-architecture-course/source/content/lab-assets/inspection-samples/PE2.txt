@@ -1,0 +1,2 @@
+Teaching fixture, capture truncated:
+LoopBack0             10.254.0.4/32

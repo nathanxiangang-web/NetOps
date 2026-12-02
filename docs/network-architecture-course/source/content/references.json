@@ -1,0 +1,500 @@
+{
+  "default": [
+    [
+      "华为企业业务技术支持与产品文档",
+      "https://support.huawei.com/enterprise/zh/index.html"
+    ]
+  ],
+  "01": [
+    [
+      "IETF RFC 2863 · 接口管理与计数",
+      "https://www.rfc-editor.org/rfc/rfc2863"
+    ]
+  ],
+  "02": [
+    [
+      "IETF RFC 4632 · CIDR",
+      "https://www.rfc-editor.org/rfc/rfc4632"
+    ],
+    [
+      "IETF RFC 2131 · DHCP",
+      "https://www.rfc-editor.org/rfc/rfc2131"
+    ]
+  ],
+  "03": [
+    [
+      "IETF RFC 826 · ARP",
+      "https://www.rfc-editor.org/rfc/rfc826"
+    ],
+    [
+      "IETF RFC 1812 · IPv4 路由器",
+      "https://www.rfc-editor.org/rfc/rfc1812"
+    ]
+  ],
+  "04": [
+    [
+      "华为 Info-Finder · IP Routing",
+      "https://info.support.huawei.com/info-finder/encyclopedia/en/detail?action=queryEntityDetail&keyword=IP+routing"
+    ]
+  ],
+  "05": [
+    [
+      "IETF RFC 1191 · IPv4 PMTUD",
+      "https://www.rfc-editor.org/rfc/rfc1191"
+    ]
+  ],
+  "06": [
+    [
+      "IEEE 802.1Q · VLAN 与桥接",
+      "https://standards.ieee.org/standard/802_1Q-2022.html"
+    ],
+    [
+      "IETF RFC 2131 · DHCP",
+      "https://www.rfc-editor.org/rfc/rfc2131"
+    ]
+  ],
+  "07": [
+    [
+      "IEEE 802.1Q · 生成树与桥接",
+      "https://standards.ieee.org/standard/802_1Q-2022.html"
+    ],
+    [
+      "IEEE 802.1AX · 链路聚合",
+      "https://standards.ieee.org/standard/802_1AX-2020.html"
+    ]
+  ],
+  "08": [
+    [
+      "IETF RFC 9568 · VRRPv3",
+      "https://www.rfc-editor.org/rfc/rfc9568"
+    ]
+  ],
+  "09": [
+    [
+      "IEEE 802.1X · 接入控制",
+      "https://standards.ieee.org/standard/802_1X-2020.html"
+    ],
+    [
+      "IETF RFC 3748 · EAP",
+      "https://www.rfc-editor.org/rfc/rfc3748"
+    ]
+  ],
+  "10": [
+    [
+      "华为 S 系列 · 核对堆叠设备和版本",
+      "https://info.support.huawei.com/network/ptmngsys/Web/tsrev_s/en/content/s/07_Failed_to_Set_Up_a_Stack/edesk_Failed_to_Set_Up_a_Stack_edesk001.html"
+    ]
+  ],
+  "11": [
+    [
+      "IETF RFC 2328 · OSPFv2 SPF",
+      "https://datatracker.ietf.org/doc/rfc2328/"
+    ]
+  ],
+  "12": [
+    [
+      "IETF RFC 2328 · 报文与邻居 FSM",
+      "https://datatracker.ietf.org/doc/rfc2328/"
+    ]
+  ],
+  "13": [
+    [
+      "IETF RFC 2328 · 区域与 LSA 作用域",
+      "https://datatracker.ietf.org/doc/rfc2328/"
+    ]
+  ],
+  "14": [
+    [
+      "IETF RFC 3101 · NSSA",
+      "https://www.rfc-editor.org/rfc/rfc3101"
+    ],
+    [
+      "IETF RFC 2328 · Stub",
+      "https://datatracker.ietf.org/doc/rfc2328/"
+    ]
+  ],
+  "15": [
+    [
+      "IETF RFC 5880 · BFD",
+      "https://www.rfc-editor.org/rfc/rfc5880"
+    ],
+    [
+      "IETF RFC 2328 · 外部路由标签",
+      "https://datatracker.ietf.org/doc/rfc2328/"
+    ]
+  ],
+  "16": [
+    [
+      "IETF RFC 3022 · 传统 NAT/NAPT",
+      "https://www.rfc-editor.org/rfc/rfc3022"
+    ]
+  ],
+  "17": [
+    [
+      "IETF RFC 4271 · BGP 会话与路由",
+      "https://www.rfc-editor.org/rfc/rfc4271"
+    ]
+  ],
+  "18": [
+    [
+      "IETF RFC 4271 · BGP 属性及决策",
+      "https://www.rfc-editor.org/rfc/rfc4271"
+    ]
+  ],
+  "19": [
+    [
+      "IETF RFC 7454 · BGP 运行实践",
+      "https://www.rfc-editor.org/rfc/rfc7454"
+    ],
+    [
+      "IETF RFC 6811 · 起源验证",
+      "https://www.rfc-editor.org/rfc/rfc6811"
+    ]
+  ],
+  "20": [
+    [
+      "IETF RFC 4271 · 路由撤回",
+      "https://www.rfc-editor.org/rfc/rfc4271"
+    ],
+    [
+      "IETF RFC 5880 · BFD",
+      "https://www.rfc-editor.org/rfc/rfc5880"
+    ]
+  ],
+  "21": [
+    [
+      "IETF RFC 4364 · L3VPN 服务边界",
+      "https://www.rfc-editor.org/rfc/rfc4364"
+    ],
+    [
+      "IETF RFC 4301 · IPsec 安全架构",
+      "https://www.rfc-editor.org/rfc/rfc4301"
+    ]
+  ],
+  "22": [
+    [
+      "IETF RFC 1195 · Integrated IS-IS",
+      "https://www.rfc-editor.org/rfc/rfc1195"
+    ],
+    [
+      "IETF RFC 5305 · Wide Metric",
+      "https://www.rfc-editor.org/rfc/rfc5305"
+    ]
+  ],
+  "23": [
+    [
+      "IETF RFC 1195 · IS-IS 操作",
+      "https://www.rfc-editor.org/rfc/rfc1195"
+    ],
+    [
+      "IETF RFC 5305 · 扩展可达 TLV",
+      "https://www.rfc-editor.org/rfc/rfc5305"
+    ]
+  ],
+  "24": [
+    [
+      "IETF RFC 5302 · IS-IS 域内多级传播",
+      "https://www.rfc-editor.org/rfc/rfc5302"
+    ]
+  ],
+  "25": [
+    [
+      "IETF RFC 4456 · BGP 路由反射",
+      "https://www.rfc-editor.org/rfc/rfc4456"
+    ]
+  ],
+  "26": [
+    [
+      "华为 Info-Finder · MCE 与 VPN 实例",
+      "https://info.support.huawei.com/info-finder/encyclopedia/en/MCE.html"
+    ],
+    [
+      "IETF RFC 4364 · VRF",
+      "https://www.rfc-editor.org/rfc/rfc4364"
+    ]
+  ],
+  "27": [
+    [
+      "IETF RFC 3032 · MPLS 标签栈",
+      "https://www.rfc-editor.org/rfc/rfc3032"
+    ],
+    [
+      "IETF RFC 5036 · LDP",
+      "https://www.rfc-editor.org/rfc/rfc5036"
+    ]
+  ],
+  "28": [
+    [
+      "IETF RFC 4364 · BGP/MPLS IP VPN",
+      "https://www.rfc-editor.org/rfc/rfc4364"
+    ],
+    [
+      "IETF RFC 4659 · VPNv6",
+      "https://www.rfc-editor.org/rfc/rfc4659"
+    ]
+  ],
+  "29": [
+    [
+      "IETF RFC 4364 · 访问控制与 PE-CE",
+      "https://www.rfc-editor.org/rfc/rfc4364"
+    ]
+  ],
+  "30": [
+    [
+      "IETF RFC 4364 · VPN 路由与数据转发",
+      "https://www.rfc-editor.org/rfc/rfc4364"
+    ],
+    [
+      "IETF RFC 3032 · 标签栈编码",
+      "https://www.rfc-editor.org/rfc/rfc3032"
+    ]
+  ],
+  "31": [
+    [
+      "IETF RFC 8200 · IPv6",
+      "https://www.rfc-editor.org/rfc/rfc8200"
+    ],
+    [
+      "IETF RFC 4861 · NDP",
+      "https://www.rfc-editor.org/rfc/rfc4861"
+    ],
+    [
+      "IETF RFC 8201 · IPv6 PMTUD",
+      "https://www.rfc-editor.org/rfc/rfc8201"
+    ]
+  ],
+  "32": [
+    [
+      "IETF RFC 5340 · OSPFv3",
+      "https://www.rfc-editor.org/rfc/rfc5340"
+    ],
+    [
+      "IETF RFC 5308 · IS-IS IPv6",
+      "https://www.rfc-editor.org/rfc/rfc5308"
+    ],
+    [
+      "IETF RFC 4760 · MP-BGP",
+      "https://www.rfc-editor.org/rfc/rfc4760"
+    ]
+  ],
+  "33": [
+    [
+      "华为 Info-Finder · SR-MPLS",
+      "https://info.support.huawei.com/info-finder/encyclopedia/zh/SR-MPLS.html"
+    ],
+    [
+      "华为 Info-Finder · Segment Routing",
+      "https://info.support.huawei.com/info-finder/encyclopedia/en/detail?action=queryEntityDetail&keyword=Segment+Routing"
+    ],
+    [
+      "IETF RFC 8660 · SR-MPLS",
+      "https://www.rfc-editor.org/rfc/rfc8660"
+    ],
+    [
+      "NE40E VRP 8.180 · IS-IS SR-MPLS 实验参考",
+      "https://www.uni-koeln.de/~pbogusze/posts/Huawei_VRP_Segment_Routing_MPLS_tech_demo.html"
+    ]
+  ],
+  "34": [
+    [
+      "华为 Info-Finder · SRv6 BE",
+      "https://info.support.huawei.com/info-finder/encyclopedia/en/SRv6.html"
+    ],
+    [
+      "IETF RFC 8986 · SRv6 网络编程",
+      "https://www.rfc-editor.org/rfc/rfc8986"
+    ],
+    [
+      "IETF RFC 9252 · BGP Overlay 服务 SID",
+      "https://www.rfc-editor.org/rfc/rfc9252"
+    ],
+    [
+      "Linux iproute2 · SEG6 路由与动作",
+      "https://man7.org/linux/man-pages/man8/ip-route.8.html"
+    ],
+    [
+      "NE5000E VRP 8.180 · SRv6 L3VPN 实验参考",
+      "https://www.uni-koeln.de/~pbogusze/posts/Huawei_VRP_SRv6_BRKSPG-2203_example_netlab.html"
+    ],
+    [
+      "Linux 上游 · End.DT4 L3VPN 自测",
+      "https://github.com/torvalds/linux/blob/master/tools/testing/selftests/net/srv6_end_dt4_l3vpn_test.sh"
+    ]
+  ],
+  "35": [
+    [
+      "IETF RFC 8754 · SRH",
+      "https://www.rfc-editor.org/rfc/rfc8754"
+    ],
+    [
+      "IETF RFC 9256 · SR Policy",
+      "https://www.rfc-editor.org/rfc/rfc9256"
+    ],
+    [
+      "IETF RFC 8664 · SR 与 PCEP",
+      "https://www.rfc-editor.org/rfc/rfc8664"
+    ],
+    [
+      "Linux iproute2 · SEG6 路由与动作",
+      "https://man7.org/linux/man-pages/man8/ip-route.8.html"
+    ],
+    [
+      "华为 NetEngine40E V800R024C10 配置指南镜像 · SRv6 Policy 命令",
+      "https://www.scribd.com/document/981419492/NE40E-V800R024C10SPC500-Configuration-Guide-Value-Added-Services"
+    ],
+    [
+      "Linux iproute2 · SRv6 封装模式",
+      "https://man7.org/linux/man-pages/man8/ip-route.8.html"
+    ]
+  ],
+  "36": [
+    [
+      "IETF RFC 7938 · 大型数据中心 BGP 与 Clos",
+      "https://www.rfc-editor.org/rfc/rfc7938"
+    ]
+  ],
+  "37": [
+    [
+      "IETF RFC 7938 · IP Fabric 选型",
+      "https://www.rfc-editor.org/rfc/rfc7938"
+    ],
+    [
+      "IETF RFC 4271 · BGP-4",
+      "https://www.rfc-editor.org/rfc/rfc4271"
+    ]
+  ],
+  "38": [
+    [
+      "华为 CloudEngine 12800 · VXLAN 白皮书（第 8 章）",
+      "https://carrier.huawei.com/~/media/CNBG/Downloads/track/HUAWEI%20CloudEngine%2012800%20Switch%20VXLAN%20Technology%20White%20Paper.pdf#page=119"
+    ],
+    [
+      "IETF RFC 7432 · EVPN",
+      "https://www.rfc-editor.org/rfc/rfc7432"
+    ],
+    [
+      "IETF RFC 7348 · VXLAN",
+      "https://www.rfc-editor.org/rfc/rfc7348"
+    ],
+    [
+      "IETF RFC 8365 · EVPN NVO Overlay",
+      "https://www.rfc-editor.org/rfc/rfc8365"
+    ],
+    [
+      "IETF RFC 9136 · EVPN Type 5",
+      "https://www.rfc-editor.org/rfc/rfc9136"
+    ],
+    [
+      "Linux Kernel · VXLAN 子系统",
+      "https://docs.kernel.org/networking/vxlan.html"
+    ]
+  ],
+  "39": [
+    [
+      "华为云 · Enterprise Router 文档",
+      "https://support.huaweicloud.com/intl/en-us/usermanual-er/er-usermanual-pdf.pdf"
+    ],
+    [
+      "华为云 · VPN 管理指南",
+      "https://support.huaweicloud.com/intl/en-us/admin-vpn/admin-vpn.pdf"
+    ]
+  ],
+  "40": [
+    [
+      "IETF RFC 1035 · DNS 与 TTL",
+      "https://www.rfc-editor.org/rfc/rfc1035"
+    ],
+    [
+      "NIST SP 800-34 Rev. 1 · 信息系统应急规划",
+      "https://csrc.nist.gov/pubs/sp/800/34/r1/final"
+    ]
+  ],
+  "41": [
+    [
+      "IETF RFC 2474 · DS 字段",
+      "https://www.rfc-editor.org/rfc/rfc2474"
+    ],
+    [
+      "IETF RFC 3246 · EF PHB",
+      "https://www.rfc-editor.org/rfc/rfc3246"
+    ]
+  ],
+  "42": [
+    [
+      "IETF RFC 3376 · IGMPv3",
+      "https://www.rfc-editor.org/rfc/rfc3376"
+    ],
+    [
+      "IETF RFC 7761 · PIM-SM",
+      "https://www.rfc-editor.org/rfc/rfc7761"
+    ]
+  ],
+  "43": [
+    [
+      "IETF RFC 7296 · IKEv2",
+      "https://www.rfc-editor.org/rfc/rfc7296"
+    ],
+    [
+      "IETF RFC 4303 · ESP",
+      "https://www.rfc-editor.org/rfc/rfc4303"
+    ]
+  ],
+  "44": [
+    [
+      "IETF RFC 3414 · SNMPv3 用户安全模型",
+      "https://www.rfc-editor.org/rfc/rfc3414"
+    ],
+    [
+      "IETF RFC 5424 · Syslog",
+      "https://www.rfc-editor.org/rfc/rfc5424"
+    ]
+  ],
+  "45": [
+    [
+      "IETF RFC 6241 · NETCONF",
+      "https://www.rfc-editor.org/rfc/rfc6241"
+    ],
+    [
+      "IETF RFC 8040 · RESTCONF",
+      "https://www.rfc-editor.org/rfc/rfc8040"
+    ]
+  ],
+  "46": [
+    [
+      "IETF RFC 2544 · 基准测试方法参考",
+      "https://www.rfc-editor.org/rfc/rfc2544"
+    ]
+  ],
+  "47": [
+    [
+      "IETF RFC 4364 · MPLS L3VPN",
+      "https://www.rfc-editor.org/rfc/rfc4364"
+    ],
+    [
+      "IETF RFC 8986 · SRv6",
+      "https://www.rfc-editor.org/rfc/rfc8986"
+    ]
+  ],
+  "48": [
+    [
+      "IETF RFC 4364 · MPLS L3VPN 参数关系",
+      "https://www.rfc-editor.org/rfc/rfc4364"
+    ]
+  ],
+  "49": [
+    [
+      "IETF RFC 6815 · 基准测试使用边界",
+      "https://www.rfc-editor.org/rfc/rfc6815"
+    ]
+  ],
+  "50": [
+    [
+      "IETF RFC 4364 · IP VPN 交付原理",
+      "https://www.rfc-editor.org/rfc/rfc4364"
+    ],
+    [
+      "IETF RFC 2544 · 基准测试方法参考",
+      "https://www.rfc-editor.org/rfc/rfc2544"
+    ]
+  ]
+}

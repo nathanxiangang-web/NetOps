@@ -1,0 +1,74 @@
+# 31
+办公应用要支持 IPv6，但旧客户端继续使用 IPv4。接入人员需要区分邻居发现、地址分配和双栈业务验收。
+双栈渐进|设备与应用皆支持时风险较低，两套路由及策略都要维护
+IPv6-only 加转换|终端能力齐备时可精简，遗留业务依赖转换及 DNS
+先双栈验证终端、网关、服务器。IPv6 文档前缀 2001:db8::/32，链路 /64，记录 IPv4 与 IPv6 独立结果。
+IPv6 不用 IPv4 ARP。终端先通过 ICMPv6 寻找邻居，也能询问本地路由器该如何获取地址。
+RS/RA 负责路由器及前缀通告，NS/NA 完成邻居解析与可达性。DAD 的 NS 可用源 ::，正常解析多发往 solicited-node multicast。默认网关由 RA/手工配置等获得，DHCPv6 通常不提供 IPv6 默认路由。
+IPv6 基础头 40 字节，Next Header 和 Hop Limit 可辨认 ICMPv6。ICMPv6 133/134 为 RS/RA、135/136 为 NS/NA；合法 NDP Hop Limit 255。Packet Too Big 为 Type 2。
+终端生成 IPv6 地址并做 DAD→NS 查询同链路网关→NA 建邻居映射→IPv6 数据经路由转发
+在隔离台架移除一端 IPv6 接口地址，对比邻居状态和 IPv4 可达性，再恢复。模型补做阻断 PTB 的大包场景。
+保留 NS/NA 及地址/邻居证据；IPv4 和 IPv6 的业务分别通过，记录最大无分片有效尺寸。
+IPv6 路由器转发中会分片吗？|IPv6 转发节点不做分片，源节点处理 PTB。~RA 被阻断只配 DHCPv6 会怎样？|可能缺少默认网关。~NDP 必用广播吗？|IPv6 使用组播等方式，无 IPv4 式广播。
+只关 IPv6 Ping 会不会误伤？|分类型放行必要的 ICMPv6 控制消息，独立应对 Echo 策略。
+迁移到隐私地址客户端，如何审计？|建立接入身份、时间、租约/地址和应用日志关联。
+---
+# 32
+骨干可路由 IPv4，现需把 IPv6 Loopback 互通，为双栈应用和 SRv6 演进提供可验证承载。
+OSPFv3 独立控制面|现网熟悉 OSPF，需支持 IPv6 链路本地邻接
+IS-IS 多族扩展|现网已运行 IS-IS，适合骨干延续，需规划拓扑模式
+在现有 IS-IS 骨干保持 NET 和级别，启用 IPv6 地址族并验证每条电路。互联可另用 MP-BGP 通告业务前缀。
+在同一张骨干地图上标两套地址，或为不同地址族保留各自地图。部署前要核对设备对拓扑模式的支持。
+IS-IS IPv6 Reachability TLV 236，Multi-Topology 可为 IPv6 使用独立拓扑。OSPFv3 常用链路本地地址建立邻接，Router ID 仍为 32 位。MP-BGP IPv6 unicast 用 AFI 2 SAFI 1。
+观察 IIH Protocols Supported、LSP IPv6 Reachability、OSPFv3 实例字段及 MP_REACH_NLRI 的地址族。
+R1 发布 IPv6 Loopback→R2/R3 泛洪到骨干→R4 安装带出接口的 IPv6 下一跳→IPv6 业务走已验证路径
+撤下一端 IPv6 IS-IS 接口使能。检查 v4 邻接/路由与 v6 前缀及下一跳差异，恢复后测双族。
+至少在两端核对 IPv6 RIB、指定源探测及反向路径；能解释 v4 正常但 v6 失败的证据。
+OSPFv3 Router ID 是 IPv6 地址吗？|仍为 32 位标识。~IPv4 连通代表 IPv6 拓扑完整吗？|两族要独立验证。~为什么 IPv6 下一跳可能显示 fe80::？|链路本地地址需配出接口识别。
+双栈中只有一条链路不支持 IPv6，怎么处理？|复核拓扑模式和转发可达，必要时使用多拓扑或明确摘除该链路。
+骨干外部 IPv6 路由如何导入？|在边界以 MP-BGP 和前缀策略控制，不无条件重分发。
+---
+# 33
+LDP 骨干维护邻接与标签会话。计划在可控窗口引入 SR-MPLS，为端到端显式路径提供条件。
+保留 LDP|兼容既有设备且可低风险运行，显式策略另需机制
+SR-MPLS 基于 IGP 扩展|汇聚段标识到 IGP，需 SRGB、标签栈深度和迁移验收
+用 NE40E 参考配置先验收 Prefix-SID 的 LSP，再分析 Adj-SID、LDP 共存和灰度迁移。第 27 课提供 LDP 对照。
+入口可把“到某节点、走某链路”的指令叠成标签栈。转接设备处理栈顶指令，后续指令继续随包走。
+Prefix-SID 通常表示某 IGP 算法到前缀的路径。Adj-SID 常具本地意义，使用时应先到拥有该邻接的节点。若 SRGB 基址 16000、索引 20，在该分配模式和范围内映射为 16020；各节点 SRGB 不同时应观察本地映射。
+IGP 扩展携带 SR Capability、SRGB 与 Prefix/Adj-SID 子 TLV；数据面仍采用 MPLS 标签、TC、S、TTL。
+PE1 向 P1 压入 16040→P1 向 P2 换成 17040→P2 依据 PHP 弹出标签→PE2 收到发往 10.254.0.4 的 IP 包
+先在教学模型改 SRGB 基址观察映射，再在台架撤销 PE2 的 Prefix-SID，保留普通 IPv4 前缀。比较 IP Ping 和 LSP Ping，恢复索引后复测。
+给出 SID 索引、节点本地标签映射及预期下一跳，并能解释节点 SID 与邻接 SID 适用区别。
+SR-MPLS 取消所有控制平面吗？|仍需 IGP 扩展和路径策略等机制。~同索引必定同数值吗？|取决于各节点 SRGB。~Adj-SID 可从任一起点直接解释吗？|本地 Adj-SID 需先到拥有它的节点。
+若硬件最大栈深为四，策略需要六段怎么办？|压缩路径表达或引入分层绑定 SID，核对硬件动作和故障行为。
+一半设备不支持 SR-MPLS？|按域和能力设计互通及回退，避免假定任意中转能正确解释标签。
+---
+# 34
+IPv6 骨干试点要承载县级 IPv4 政务 VPN；目标是按服务上下文解封装，而非骨干学习客户地址。
+MPLS L3VPN 延续|软硬件能力成熟，适合保留对照
+SRv6 BE VPN|IPv6 承载与 SID 能力满足时可统一，需验证 MTU 和 Locator
+使用 PE2 Locator 2001:db8:100:2::/64。NetEngine 的业务 SID 由设备动态分配；教学抓包和 Linux 台架固定使用 2001:db8:100:2::80。入口在 GOV 选择业务 SID，经 IGP 最短路径到达。
+Locator 像地区范围，SID 在该范围中指定具体动作。中转 P 只需要把外层 IPv6 报文交给拥有该 Locator 的 PE。
+End 处理活动段推进，End.X 关联特定三层邻接；End.DT4/DT6 删除外层并用关联 IPv4/IPv6 表查内层。BE 单服务 SID 情形可按 IPv6 封装场景无需 SRH。控制面可用 BGP 承载服务 SID 信息。
+IPv6 DA 等于活动 SID；Locator、Function 及参数划分由设计决定。RFC 9252 定义相关 BGP Prefix-SID 服务 TLV。
+PE1 入口 GOV 查远端 VPN→外层 DA 置为 PE2 End.DT4 SID→P 以 Locator IPv6 路由转发→PE2 本地 SID 解封装并查 GOV
+在 NetEngine 撤 Locator 通告并复测 VPN，在 Linux 将同一 End.DT4 绑入空表再恢复。分别识别到不了节点与到了却查错表。
+给出 Locator RIB、本地 SID 行为和内层业务的三层证据位置；无法抓包时提供可重复的纸面状态表。
+P 需要知晓 GOV 路由吗？|通常只需到 Locator 的 IPv6 路由。~End.DT4 的关键动作？|解封装并在指定 IPv4 表查内层。~BE 一定有 SRH 吗？|单 SID 场景可仅用外层 IPv6。
+若加入 IPv6 VPN 业务怎么办？|规划相应 End.DT6 或平台支持的双族行为与实例，分别验证地址族。
+两个 PE 错误宣告同 Locator？|除明确任播设计外可导致路径歧义，核对归属和行为一致性。
+---
+# 35
+主路径最短但晚高峰拥塞。会议业务需要经过指定节点，普通业务保留 BE，并能撤回策略。
+SRv6 BE|依赖 IGP，适合普通流，改全局成本会影响其他业务
+SR Policy|按业务选择显式段列表，需计算可行路径和配置故障回退
+将会议流引到候选通道，普通流沿 BE。三段合成样本讲 SRH 逐跳行为，两段 Linux 实验验证实际绕行。上线前核对链路余量和平台最大段深度。
+给特殊货物一张按站停留的路线单，普通货物继续走默认导航。只在指定站更换下一站。
+完整 SRH 存储 Segment List[2]=A、[1]=B、[0]=D，初始 SL=2、DA=A。命中 A 后 SL=1、DA=B；B 后 SL=0、DA=D。普通转接不改 SL。三 SID 无可选 TLV 时开销 40+8+48=96 字节。
+Routing Type 4、Last Entry、Segments Left、Segment List；SR Policy 常用 headend/color/endpoint 标识策略。BGP-LS 提供拓扑，PCEP 可交付路径。
+入口装 SRH，DA=A/SL=2→A 推进到 B/SL=1→普通 P 仅路由不推进→B 推进到 D/SL=0→D 做服务行为
+保留 IPv6 连通性并删除 P2 的 End 行为，观察显式流失败。回退 PE1 到 BE 并复测。对照实际两段和教学三段的 MTU 开销。
+普通与关键业务对照路径；记录 SL 随活动段推进、MTU 上限和策略失效时的既定表现。
+普通 P 会减少 SL 吗？|只有处理活动 SID 的相应 Endpoint 行为才推进。~3 个 SID 的最小 SRH 大小？|8+48＝56 B。~BE 与 TE 各适合什么？|BE 默认可达，TE 为特定业务施加路径约束。
+在 MTU 1500 的 IP 路径可装多大内层包？|在 96 B 开销假设下为 1404 B，额外封装还要扣减。
+TE 备用走同一共享光路怎么办？|计算 SRLG 独立性并验证断故障域，而非只检查逻辑节点不同。
