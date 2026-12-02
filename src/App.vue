@@ -7,6 +7,7 @@ import BrandMark from '@/components/BrandMark.vue'
 
 const { theme, toggleTheme } = useTheme()
 const { toasts } = useToasts()
+const tutorialDocsUrl = `${import.meta.env.BASE_URL}network-architecture-course/index.html`
 
 onMounted(() => {
   document.documentElement.dataset.ready = 'true'
@@ -28,6 +29,7 @@ onMounted(() => {
       <nav class="main-nav" aria-label="主导航">
         <RouterLink to="/courses">课程</RouterLink>
         <RouterLink to="/canvas">自由画布</RouterLink>
+        <a :href="tutorialDocsUrl">教程文档</a>
         <RouterLink to="/notes">我的记录</RouterLink>
       </nav>
 
@@ -134,6 +136,7 @@ onMounted(() => {
   color: var(--muted-strong);
   font-size: 14px;
   font-weight: 650;
+  white-space: nowrap;
   transition: background .18s, color .18s;
 }
 
@@ -243,6 +246,19 @@ onMounted(() => {
 
   .main-nav a:first-child {
     display: none;
+  }
+}
+@media (max-width: 420px) {
+  .brand-copy {
+    display: none;
+  }
+
+  .header-inner {
+    gap: 6px;
+  }
+
+  .main-nav a {
+    padding-inline: 6px;
   }
 }
 </style>
