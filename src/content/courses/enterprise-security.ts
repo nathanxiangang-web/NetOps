@@ -158,6 +158,8 @@ export const enterpriseSecurityCourses: Course[] = [
       requirements: [
         'fw-edge 接口与安全域：G1/0/1 Trust 192.0.2.1/24，G1/0/2 DMZ 198.51.100.1/24，G1/0/3 Untrust 203.0.113.1/24；三个网段均为直连。',
         '终端网关：office-pc 与 app-int 指向 192.0.2.1，web-dmz 指向 198.51.100.1，外部主机指向 203.0.113.1；office-sw 管理地址 192.0.2.2/24。',
+        '测试服务准备：web-dmz 先在 198.51.100.10 监听 HTTP（TCP 80）与 HTTPS（TCP 443）；app-int 先在 192.0.2.20 监听 SSH（TCP 22）与对照服务（例如 HTTP 8080 或 ICMP 响应）；外部 Linux 主机需具备 curl 与 ssh 客户端。用 ss -lntp 或本地 curl 检查端口处于监听，服务未启动造成的连接失败不能当作策略拒绝。',
+        '策略变更后的验证必须新建连接：每次重新执行 curl/ssh，让客户端使用新的源端口；已有会话可能命中旧会话表继续存活，不能作为新规则命中的证据。设备支持时先清除或等待旧会话老化，再从新源端口重试。命令只使用实验占位地址与占位用户名，不含真实凭据。',
         '安全策略按顺序配置：Trust→DMZ 允许到 198.51.100.10 的 HTTP/HTTPS；Untrust→DMZ 只允许到 198.51.100.10 的 HTTPS；Trust→Untrust 允许 HTTP/HTTPS；最后配置 deny-all。默认动作为拒绝。',
         '本实验不配置 NAT：外部主机与 DMZ 使用文档地址直连，仅验证策略、会话与回程；生产发布到公网需要另行设计 NAT 与服务器映射。',
         '独立可选交换机 ACL 对照：在 office-sw 配置 acl number 3000，rule 5 deny tcp source 192.0.2.10 0 destination 192.0.2.20 0 destination-port eq 22，rule 10 permit ip，并在 PC 接入端口 G0/0/1 应用 traffic-filter inbound acl 3000；该 ACL 与防火墙 security-policy 语法、作用点不同，不混用。',
@@ -180,29 +182,30 @@ export const enterpriseSecurityCourses: Course[] = [
           title: '核对安全域与规则基线',
           steps: [
             '按地址表配置 fw-edge 三个接口并加入 Trust、DMZ、Untrust；确认 office-sw、PC、两台服务器与外部主机网关正确。',
+            '在 web-dmz 启动 HTTP/HTTPS，在 app-int 启动 SSH 与对照服务，在外部主机确认 curl 与 ssh 可用；用 ss -lntp 检查 80、443、22 处于监听，再开始策略测试。',
             '按顺序配置三条 permit 与置底 deny-all，执行 display security-policy rule all 核对源域、目的域、地址、服务与顺序。',
-            '从 office-pc 访问 http://198.51.100.10 与 https://198.51.100.10，再从外部主机访问 https://198.51.100.10。',
-            '从外部主机访问 http://198.51.100.10 与 192.0.2.20，确认被拒绝。',
+            '从 office-pc 用新的 curl 连接访问 http://198.51.100.10 与 https://198.51.100.10，再从外部主机用新的 curl 连接访问 https://198.51.100.10。',
+            '从外部主机用新的 curl 连接访问 http://198.51.100.10，并用新的 ssh 连接访问 192.0.2.20，确认被拒绝。',
           ],
-          observe: '基线应得到：PC→DMZ 的 HTTP/HTTPS 通、外部→DMZ 的 HTTPS 通而 HTTP 拒、外部→Trust 拒；display session table 能看到对应会话。',
+          observe: '先确认服务在监听，基线才可信：PC→DMZ 的 HTTP/HTTPS 通、外部→DMZ 的 HTTPS 通而 HTTP 拒、外部→Trust 拒；display session table 能看到对应会话。服务未启动时先修服务，不判为策略拒绝。',
         },
         {
           title: '把 deny-all 放到 permit 前面',
           steps: [
             '在 fw-edge 上执行 rule move deny-all before trust-to-dmz-web，把默认拒绝移到最前。',
-            '重复 PC→DMZ、外部→DMZ HTTPS、PC→外部三类访问，记录全部失败的现象。',
+            '每次都用新的 curl 或 ssh 连接重复 PC→DMZ、外部→DMZ HTTPS、PC→外部三类访问，记录全部失败的现象；不要复用策略前移前建立的旧会话。',
             '执行 display security-policy rule all，确认 deny-all 命中增长、三条 permit 计数不增长。',
             '记录这与“规则里明明有 permit”对应的排障结论。',
           ],
-          observe: '首条命中原则使后续 permit 永远不执行；业务全拒不是地址错，而是规则顺序错。',
+          observe: '首条命中原则使后续 permit 永远不执行；新连接全拒不是地址或服务错误，而是规则顺序错。已有会话可能命中旧会话表继续存活，不能作为策略命中证明。',
         },
         {
           title: '回程故障与非对称认识',
           steps: [
-            '恢复 deny-all 到末尾，确认基线正例恢复。',
+            '恢复 deny-all 到末尾，确认 web-dmz 的 443 仍在监听，并用新的 curl 连接确认基线正例恢复。',
             '在 web-dmz 上把默认网关改为 198.51.100.254，模拟回程下一跳错误。',
-            '从外部主机访问 https://198.51.100.10，观察去程 SYN 到达但无响应；在 fw-edge 查看会话表与接口计数。',
-            '把 web-dmz 默认网关恢复为 198.51.100.1，确认业务恢复。',
+            '从外部主机用新的 curl 连接访问 https://198.51.100.10，观察去程 SYN 到达但无响应；在 fw-edge 查看会话表与接口计数，并确认不是 443 服务未启动。',
+            '把 web-dmz 默认网关恢复为 198.51.100.1，再用新的 curl 连接确认业务恢复。',
           ],
           observe: '去程可达不等于回程成立；会话表可能显示单向或半开状态。双机或策略路由造成的非对称路径，需要会话同步与回程路由一致才能解决。',
         },
@@ -211,18 +214,18 @@ export const enterpriseSecurityCourses: Course[] = [
           steps: [
             '在 office-sw 配置 acl number 3000：rule 5 deny tcp source 192.0.2.10 0 destination 192.0.2.20 0 destination-port eq 22，rule 10 permit ip。',
             '在 PC 接入端口 G0/0/1 应用 traffic-filter inbound acl 3000，执行 display acl 3000 与 display traffic-filter applied-record。',
-            '从 office-pc 执行 ssh 到 app-int 192.0.2.20，确认失败；再 ping 与访问其他 TCP 端口，确认仍通。',
-            '在 fw-edge 的会话表中确认没有 PC→app 的同域会话，说明该流量没有经过防火墙。',
+            '先确认 app-int 的 22 端口在监听且没有旧 SSH 会话，再从 office-pc 新建 ssh 连接访问 192.0.2.20，确认失败；再用新的 curl 连接访问 8080 或 ping，确认仍通。',
+            '在 fw-edge 的会话表中确认没有 PC→app 的同域会话，说明该流量没有经过防火墙；已有 SSH 会话若继续存活，属于旧会话状态，不能作为 ACL 未命中的证据。',
           ],
           observe: '同域 PC→app 由交换机二层转发，安全策略管不到；限制 SSH 必须用交换机 ACL，且 deny 规则要放在 permit ip 之前。',
         },
         {
           title: '恢复与正反例复测',
           steps: [
-            '清除 ACL 3000 或将其应用到其他测试端口，恢复同域 SSH。',
-            '恢复 deny-all 置底、web-dmz 正确网关与全部 permit 顺序。',
-            '重复 PC→DMZ HTTP/HTTPS、外部→DMZ HTTPS、外部→DMZ HTTP、外部→Trust、PC→外部五组测试。',
-            '记录规则命中、会话表与业务结果，确认三者一致。',
+            '清除 ACL 3000 或将其应用到其他测试端口，确认 22 端口仍在监听，再用新的 ssh 连接恢复同域 SSH。',
+            '恢复 deny-all 置底、web-dmz 正确网关与全部 permit 顺序，确认 80/443/22 服务均未停止。',
+            '每次都用新的 curl 或 ssh 连接重复 PC→DMZ HTTP/HTTPS、外部→DMZ HTTPS、外部→DMZ HTTP、外部→Trust、PC→外部五组测试。',
+            '记录规则命中、会话表与业务结果，确认三者一致；已有会话不计入新策略的命中或拒绝判据。',
           ],
           observe: '恢复不是“能 ping 通”即可，要按正反例逐项复测，保证拒绝项仍然拒绝。',
         },
@@ -251,6 +254,30 @@ firewall zone dmz
 firewall zone untrust
  add interface GigabitEthernet1/0/3
  quit`,
+        },
+        {
+          title: 'web-dmz 启动 HTTP 与 HTTPS 测试服务（bash，占位地址）',
+          language: 'bash',
+          code: `sudo python3 -m http.server 80 --bind 198.51.100.10
+openssl req -x509 -newkey rsa:2048 -nodes -keyout /tmp/fw-web.key -out /tmp/fw-web.crt -days 1 -subj "/CN=198.51.100.10"
+sudo openssl s_server -accept 198.51.100.10:443 -cert /tmp/fw-web.crt -key /tmp/fw-web.key -www
+ss -lntp`,
+        },
+        {
+          title: 'app-int 启动 SSH 与对照 HTTP 服务（bash，占位地址）',
+          language: 'bash',
+          code: `sudo systemctl start ssh
+ss -lntp
+python3 -m http.server 8080 --bind 192.0.2.20`,
+        },
+        {
+          title: '外部主机新建 curl/ssh 连接验证（bash，占位地址与占位用户名）',
+          language: 'bash',
+          code: `curl -v --max-time 5 http://198.51.100.10/
+curl -vk --max-time 5 https://198.51.100.10/
+curl -v --max-time 5 http://192.0.2.20:8080/
+ssh -o BatchMode=yes -o ConnectTimeout=5 -o ControlMaster=no -o ControlPath=none labuser@192.0.2.20 'echo ok'
+ss -tn state established '( dport = :443 or dport = :22 )'`,
         },
         {
           title: 'fw-edge 安全策略：三条 permit 与置底 deny-all（USG 风格）',
@@ -342,12 +369,14 @@ display interface GigabitEthernet1/0/3`,
         },
       ],
       verification: [
-        '基线正例：office-pc 访问 198.51.100.10 的 HTTP/HTTPS 成功；外部主机访问 198.51.100.10 的 HTTPS 成功；office-pc 访问 203.0.113.10 的 HTTP/HTTPS 成功。',
-        '基线反例：外部主机访问 198.51.100.10 的 HTTP 失败；外部主机访问 192.0.2.20 失败；安全策略中不存在 Untrust→Trust 的 permit。',
-        '规则顺序故障：deny-all 前移后三类业务全部失败，display security-policy rule all 显示 deny-all 命中增长；恢复置底后正例恢复。',
-        '回程故障：web-dmz 网关改为 198.51.100.254 后外部 HTTPS 无响应，恢复 198.51.100.1 后成功。',
-        '交换机 ACL：PC→app 的 SSH 失败、ping 与其他 TCP 仍通；fw-edge 会话表没有该同域会话。',
-        '三层证据一致：规则命中、会话表与 curl/ssh 结果能对应到同一条业务。',
+        '服务准备：web-dmz 的 TCP 80/443 与 app-int 的 TCP 22 处于监听，外部主机 curl/ssh 可用；任一端口未监听时先修服务，不把连接失败直接判为策略拒绝。',
+        '基线正例（每次新建连接）：office-pc 用新的 curl 访问 198.51.100.10 的 HTTP/HTTPS 成功；外部主机用新的 curl 访问 198.51.100.10 的 HTTPS 成功；office-pc 访问 203.0.113.10 的 HTTP/HTTPS 成功。',
+        '基线反例（新建连接）：外部主机用新的 curl 访问 198.51.100.10 的 HTTP 失败；外部主机用新的 ssh 访问 192.0.2.20 失败；安全策略中不存在 Untrust→Trust 的 permit。',
+        '规则顺序故障：deny-all 前移后每次新建连接三类业务全部失败，display security-policy rule all 显示 deny-all 命中增长；恢复置底后新建连接正例恢复。',
+        '回程故障：web-dmz 网关改为 198.51.100.254 后，外部主机新的 curl HTTPS 无响应，恢复 198.51.100.1 后新建连接成功。',
+        '交换机 ACL：确认 22 端口在监听后，PC→app 的新 SSH 连接失败、ping 与新 curl 8080 仍通；fw-edge 会话表没有该同域会话。',
+        '新连接判据：每次策略调整后用新的 curl/ssh 进程和新的源端口复测；已有连接可能因会话表继续存活，不能作为新规则命中或拒绝的证据。',
+        '三层证据一致：规则命中、会话表与新建 curl/ssh 结果能对应到同一条业务；服务未启动、旧会话与策略命中要分开记录。',
       ],
       expected: [
         '规则顺序错误会让 permit 永远不命中，表现为“配置有放行但业务全断”。',

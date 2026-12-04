@@ -114,8 +114,16 @@ const ariaLabel = computed(() => {
 }
 
 .network-node.is-course .node-ip {
+  display: -webkit-box;
   margin-top: 3px;
-  font-size: 11px;
+  overflow: hidden;
+  font-size: 10px;
+  line-height: 1.25;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
 }
 
 .network-node.is-course .state-tag {

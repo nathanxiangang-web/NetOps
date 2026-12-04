@@ -1160,324 +1160,492 @@ display port vlan`,
   },
   {
     id: 'l2-loop-stp',
-    title: '二层环路：广播为什么会转圈',
-    question: '多接一根线为什么可能让整个二层网络变慢？',
+    title: 'STP/RSTP/MSTP：二层可靠性与环路收敛',
+    question: '多接一根线为什么可能形成广播风暴？生成树怎样在保留冗余的同时剪掉环路？',
     level: 'L2',
-    minutes: 40,
+    minutes: 45,
     goals: [
-      '解释广播域内泛洪如何在没有环路时正常扩散、在成环时不断放大。',
-      '描述 STP 的根桥、根端口与阻塞端口如何把环状拓扑剪成树。',
-      '区分管理面与业务面，判断管理通道异常是否等于业务中断。',
-      '在链路变化后观察 STP 收敛对业务的实际影响。',
+      '解释广播与未知单播在无环拓扑中有界泛洪、在三角形拓扑中放大成风暴的机制。',
+      '读懂根桥、根端口、指定端口与替代/阻塞端口，说清 RSTP 如何把环剪成树。',
+      '理解 RSTP 的 BPDU、Proposal/Agreement 与边缘端口如何缩短收敛并减少无谓拓扑变化。',
+      '在稳定树下断开根桥一条有效上联，用端口角色、MAC 表与端到端探测判断业务影响与恢复。',
+      '区分管理 VLAN 99 与业务 VLAN 10，用 display stp、display stp brief、display mac-address 取证。',
     ],
     prerequisites: ['l2-vlan-trunk'],
-    topicIds: ['layer2-loop', 'broadcast-storm', 'stp', 'convergence'],
+    topicIds: ['layer2-loop', 'broadcast-storm', 'stp', 'rstp', 'mstp', 'convergence'],
     topologyId: 'topo-l2-loop',
     steps: [
       {
         id: 'l2-loop-stp-s1',
-        title: '广播域内泛洪本来很正常',
+        title: '广播与未知单播本来就有界泛洪',
         plainText:
-          '交换机收到广播帧时，会从同一 VLAN 的其他端口复制出去。拓扑是树时，广播扩散一次就结束，这是正常行为。',
+          '交换机收到广播帧或未知单播帧时，会把帧从同一 VLAN 的其他端口复制出去。拓扑是一棵树时，每个终端只收到一次，扩散自然结束。',
         professionalText:
-          '广播和未知单播在 VLAN 内泛洪，是二层转发的基本机制。只要拓扑无环，帧的扩散范围有界，不会反复回到起点。',
+          '泛洪是二层转发的基础机制：目的 MAC 为广播地址或查不到表项时，交换机在 VLAN 内除入端口外全部转发。无环拓扑中帧只会沿树的分支向下扩散，不会回到已经走过的链路，因此范围有界。',
         focusNodeIds: ['pc-1', 'sw-a'],
         focusEdgeIds: ['loop-pc1'],
-        evidenceText: '在真实实验里看广播帧在树形拓扑中的扩散范围与端口列表。',
-        directionHints: ['从终端发广播', '观察泛洪端口'],
+        evidenceText:
+          'PC1 先 ping 一次 PC2 让 SW-A 学到 PC1 的 MAC，再执行 display mac-address vlan 10，应只在 SW-A G0/0/3 方向看到 PC1 表项；此时广播与未知单播只沿一条树路径到达 PC2，不会重复出现。',
+        directionHints: ['从 PC1 发广播或未知单播', '观察泛洪只走一条树路径'],
       },
       {
         id: 'l2-loop-stp-s2',
-        title: '多接一根线就形成了环',
+        title: '三角形带来冗余，也带来风暴风险',
         plainText:
-          '三台交换机两两相连，任何两点之间都有两条路。广播从一条路出去，会从另一条路回到起点，然后再次被转发。',
+          '三台交换机两两相连后，任意两台之间都有两条路。广播从一条路出去，会从另一条路回到起点，再被继续转发，帧的数量随圈数不断放大。',
         professionalText:
-          '交换机的冗余链路在提升可靠性的同时形成了二层环路。没有环保护机制时，广播会在环上持续循环。',
+          'SW-A、SW-B、SW-C 首尾相连构成闭合回路，冗余链路提升了单点故障时的可靠性，却没有天然的终点。缺少环保护时，广播帧沿环反复复制，链路利用率升高，MAC 表在多个端口间来回学习，形成 MAC 漂移。本实验不关闭 STP，也不人为制造失控风暴，只用端口广播计数与 CPU 读写记录解释风险。',
         focusNodeIds: ['sw-a', 'sw-b', 'sw-c'],
         focusEdgeIds: ['loop-ab', 'loop-bc', 'loop-ca'],
-        evidenceText: '在真实实验里看三台交换机的端口互连关系，确认存在闭合回路。',
-        directionHints: ['找出闭合回路', '两两相连即成环'],
+        evidenceText:
+          '在 RSTP 已生效的基线上记录 display interface GigabitEthernet0/0/1 的广播入/出计数与 display cpu-usage 作为对照，不主动断开 STP；把 loop-ab、loop-bc、loop-ca 三条互联看成闭合回路，说明若没有阻塞点，同一广播会在三台交换机之间循环放大。',
+        directionHints: ['找出三条互联构成的闭合回路', '只读计数，不制造风暴'],
       },
       {
         id: 'l2-loop-stp-s3',
-        title: '广播风暴把带宽吃光',
+        title: 'STP 用根桥与端口角色剪出树',
         plainText:
-          '环上的广播不会只转一圈，它会不断复制、放大。端口流量迅速升高，CPU 忙于处理，正常业务几乎发不出去。',
+          'STP 先选一台根桥，每台交换机再选一个离根桥最近的根端口，每条链路上选一个指定端口，剩下的端口被阻塞，环就被剪成了一棵树。',
         professionalText:
-          '广播帧在环路上被反复泛洪，形成广播风暴。链路利用率飙升，MAC 表频繁抖动，终端表现为大面积丢包或断网。',
-        focusNodeIds: ['pc-2', 'sw-b'],
-        focusEdgeIds: ['loop-pc2', 'loop-bc'],
-        evidenceText: '在真实实验里看端口流量与 CPU 占用是否异常升高，同时观察终端业务是否大面积失败。',
-        directionHints: ['流量快速上升', '业务大面积失败'],
+          '根桥由桥 ID（优先级 + MAC）最小者当选，SW-A 配置 stp priority 4096，SW-B/SW-C 保持 32768，因此 SW-A 稳定为根。非根交换机选择到根桥根路径开销最小的端口为根端口，每条链路两端比较根路径开销与发送者桥 ID 决定指定端口，既非根端口又非指定端口的端口成为替代/阻塞端口。',
+        focusNodeIds: ['sw-a', 'sw-b', 'sw-c'],
+        focusEdgeIds: ['loop-ab', 'loop-bc', 'loop-ca'],
+        evidenceText:
+          'display stp brief 预期：SW-A 的 G0/0/1、G0/0/2 为 DESI/FORWARDING；SW-B 的 G0/0/1 为 ROOT/FORWARDING；SW-C 的 G0/0/2 为 ROOT/FORWARDING；SW-B G0/0/2 与 SW-C G0/0/1 一端为 DESI、另一端为 ALTE/DISCARDING，具体哪端取决于两台交换机桥 MAC 的比较结果。拓扑备注按 SW-C 侧为阻塞点标注，若实际实验中 SW-B 桥 ID 更小则阻塞点在 SW-B G0/0/2，两种都属于正常选举结果，以设备输出为准。display stp root 在三台上应显示同一个根桥标识。',
+        directionHints: ['先确认根桥是 SW-A', '再逐台核对根端口与替代端口'],
       },
       {
         id: 'l2-loop-stp-s4',
-        title: 'STP 用根桥和阻塞端口剪环',
+        title: 'RSTP 用 BPDU 协商快速收敛',
         plainText:
-          'STP 先选出一台根桥，再让每台交换机选出到根桥最近的根端口，最后在环上阻塞一个端口，把环剪成一棵树。',
+          'RSTP 把端口状态简化为丢弃、学习和转发，邻居之间用 BPDU 快速握手：上游提出切换，下游确认后就立刻转发，不必再等传统 STP 的几个计时器挨个走完。',
         professionalText:
-          'STP 通过选举根桥、确定根端口与指定端口，把冗余端口置为阻塞状态。被阻塞的端口不转发业务帧，只接收必要的协议信息。',
-        focusNodeIds: ['sw-a', 'sw-b', 'sw-c'],
-        focusEdgeIds: ['loop-ab', 'loop-bc'],
-        evidenceText: '在真实实验里看根桥标识、各端口角色与状态，确认环上有一个端口处于阻塞。',
-        directionHints: ['先选根桥', '再定端口角色'],
+          'RSTP 使用版本 2 的 BPDU 维持邻居关系，链路 Up 后通过 Proposal/Agreement 握手让下游端口尽快进入转发，只有在协商无法完成时才退回较慢的状态迁移。接入终端一侧配置 stp edged-port enable，边缘端口链路 Up 即转发且不产生拓扑变化，避免 PC 上下线引发整网重算。收敛时间取决于设备、链路与拓扑，本课不给出未经实测的毫秒数值。',
+        focusNodeIds: ['sw-a', 'sw-b'],
+        focusEdgeIds: ['loop-ab'],
+        evidenceText:
+          'display stp 查看协议模式为 RSTP、BPDU 收发正常；display stp interface GigabitEthernet0/0/1 可看到端口角色、状态与路径开销（GE 口默认开销 20000）；display stp brief 中边缘端口带 EDGE 标记。PC1 关机再开机，业务 VLAN10 的端口角色应保持稳定，不应出现整网反复收敛。',
+        directionHints: ['确认模式为 RSTP', '观察边缘端口不触发拓扑变化'],
       },
       {
         id: 'l2-loop-stp-s5',
-        title: '链路变化会触发重新收敛',
+        title: '断开根桥有效上联，替代端口接替',
         plainText:
-          '当一条链路断开，原来的阻塞端口可能要变成转发，网络重新找一棵树。收敛期间短暂丢包是正常现象。',
+          '在稳定树下把 SW-A 与 SW-B 之间的 G0/0/1 关掉，SW-B 原来指向根桥的根端口消失，它会改走 SW-B→SW-C→SW-A 的备用路径，原来被阻塞的端口转为转发，PC1 与 PC2 短暂中断后恢复。',
         professionalText:
-          '拓扑变化会触发 STP 重新计算，端口状态经历阻塞、侦听、学习、转发等阶段。收敛时间取决于协议版本与定时器。',
-        focusNodeIds: ['sw-c', 'sw-a'],
-        focusEdgeIds: ['loop-bc', 'loop-ca'],
-        evidenceText: '在真实实验里观察断开一条环上链路后，观察端口角色变化与业务恢复所需时间。',
-        directionHints: ['断链触发重算', '关注收敛时间'],
+          'shutdown SW-A G0/0/1 相当于切断根桥的一条有效上联，SW-B 立即失去该根端口并重新选路，B-C 链路上原先的替代端口接替为根端口或指定端口。RSTP 对链路直接 Down 的感知快于等待 BPDU 超时，但 MAC 表需要重新学习，业务仍可能出现短时丢包，恢复后端口角色必须重新稳定。MSTP 把 VLAN 映射到多个实例、各实例独立选树并可在不同实例中阻塞不同端口，本实验未配置 MSTP，只作进阶理论。',
+        focusNodeIds: ['sw-a', 'sw-b', 'sw-c'],
+        focusEdgeIds: ['loop-ab', 'loop-bc'],
+        evidenceText:
+          '故障前记录 SW-B/SW-C 的 display stp brief；shutdown 后 SW-B G0/0/1 消失、SW-B G0/0/2 与 SW-C G0/0/1 的角色发生变化，其中一端转为转发；PC1 持续 ping 192.0.2.20，观察是否少量丢包后恢复；执行 undo shutdown 后再次 display stp brief，端口角色回到稳定树。',
+        directionHints: ['断 SW-A G0/0/1', '看替代端口接替', '恢复后再核对角色'],
       },
       {
         id: 'l2-loop-stp-s6',
-        title: '管理面与业务面要分开看',
+        title: '管理 VLAN 与业务 VLAN 分别取证',
         plainText:
-          '管理地址所在网络和业务 VLAN 可能不是同一条路。管理口不通，不代表业务一定中断；业务通，也不代表管理面正常。',
+          '管理终端走 VLAN99，业务终端走 VLAN10。管理 ping 不通只能说明管理路径有问题，不能直接推出业务断了；反过来业务通也不代表管理面正常，两条路要分开测。',
         professionalText:
-          '管理面用于设备维护，业务面承载用户流量，两者可能共享物理链路但属于不同 VLAN 或不同地址空间。排障时要分别验证。',
+          '本实验在 SW-A/SW-B/SW-C 上配置 VLANIF99（198.51.100.11/12/13），mgmt 接 SW-C G0/0/3 属于 VLAN99，PC1/PC2 分别接 SW-A/SW-B 的 G0/0/3 属于 VLAN10，互联 Trunk 同时放行 10 与 99。display stp 与 display stp brief 反映的是端口与实例的生成树状态，display mac-address 反映各 VLAN 的学习结果，判定业务要看 PC1↔PC2 的端到端探测与 VLAN10 表项，判定管理要看 mgmt 到各管理地址的探测。',
         focusNodeIds: ['mgmt', 'sw-c'],
         focusEdgeIds: ['loop-mgmt'],
-        evidenceText: '在真实实验里看分别从管理终端和业务终端发起的探测，确认两者结果是否一致。',
-        directionHints: ['管理面单独验证', '业务面单独验证'],
+        evidenceText:
+          '基线：mgmt ping 198.51.100.11、.12、.13 均通，PC1 ping 192.0.2.20 通；在 SW-C 上 shutdown Vlanif 99 后，mgmt 到 198.51.100.13 失败，但到 .11/.12 的二层转发仍可通，PC1↔PC2 也不受影响，说明管理面自身接口失效不等于业务中断；undo shutdown 后管理恢复。',
+        directionHints: ['管理面单独探测', '业务面单独探测', '对比两者结果'],
       },
     ],
     why: [
       {
         heading: '为什么冗余链路反而带来风险',
         paragraphs: [
-          '多接一根线可以提高可靠性，但在二层网络中，它同时制造了环路。没有环保护时，广播会沿环反复扩散，最终形成广播风暴。',
-          '理解这个矛盾，才能明白为什么需要 STP，以及为什么 STP 要主动阻塞某些端口。',
+          '多接一根线可以提高单点故障时的可靠性，但在二层网络中它同时制造了闭合回路。没有环保护时，广播与未知单播会沿环反复扩散，最终形成广播风暴，链路带宽和交换机 CPU 都被无效流量占用。',
+          '理解“冗余”和“环路”是同一件事的两面，才能明白为什么需要生成树，以及为什么生成树要主动丢弃某些端口。',
         ],
       },
       {
-        heading: '为什么阻塞端口不代表链路坏了',
+        heading: '为什么被阻塞的端口不代表链路坏了',
         paragraphs: [
-          'STP 阻塞端口是协议主动选择的结果，目的是剪断环路。端口物理状态可能仍是 Up，只是不转发业务帧。',
-          '把阻塞当成故障，就会误换线、误改配置，反而破坏原本正常的拓扑。',
+          '根桥、根端口与指定端口是协议按桥 ID 和路径开销选出来的，既非根端口又非指定端口的端口会进入替代/丢弃状态，用来剪断环路。它的物理链路可能完全正常，只是不转发业务帧。',
+          '把替代端口当成故障去换线、改配置，反而会破坏原本稳定的树；正确做法是先看 display stp brief 的端口角色，再判断是选举结果还是配置不一致。',
+        ],
+      },
+      {
+        heading: '为什么管理不通不能推出业务断',
+        paragraphs: [
+          '管理 VLAN 99 承载交换机管理地址与 mgmt 终端，业务 VLAN 10 承载 PC1 与 PC2，两者共享同一组 Trunk，但属于不同的广播域和地址空间。管理路径的任何一段失效，只影响管理面取证。',
+          '排查时要分别拿到业务端到端探测、VLAN10 MAC 表、管理地址探测和生成树端口角色，四类证据互相独立，不能用其中一个结果代替另一个。',
         ],
       },
     ],
     theory: [
       {
-        heading: '广播、泛洪与环路',
+        heading: '泛洪、环路与广播风暴',
         paragraphs: [
-          '交换机对广播和未知单播执行泛洪。拓扑无环时泛洪有界，拓扑成环时帧会沿环反复传播。',
-          '环路带来的不只是重复帧，还有 MAC 表抖动和带宽耗尽。',
+          '交换机对广播帧和未知单播帧执行 VLAN 内泛洪。拓扑无环时，泛洪沿树的分支有界扩散；拓扑成环时，帧会沿环回到已经走过的链路并再次被转发。',
+          '环路带来的不只是重复帧，还有链路利用率升高、MAC 表在多个端口间漂移、终端大面积丢包。',
+        ],
+        bullets: ['无环：泛洪有界', '成环：帧反复复制', '危害：带宽、CPU 与 MAC 漂移'],
+      },
+      {
+        heading: 'STP 的根桥、根端口与指定端口',
+        paragraphs: [
+          'STP 先比较桥 ID 选出根桥，再让每台非根交换机选择到根桥根路径开销最小的端口作为根端口。每条链路上只有一端能成为指定端口，比较顺序是根路径开销、发送者桥 ID、发送者端口 ID。',
+          '同一链路上既不是根端口也不是指定端口的一端进入阻塞/替代状态，环被剪成无环的树；根桥的所有端口都是指定端口。',
+        ],
+        bullets: ['根桥：桥 ID 最小', '根端口：到根桥开销最小', '指定端口：每条链路一个', '替代端口：剪断环路'],
+      },
+      {
+        heading: 'RSTP 的快速收敛机制',
+        paragraphs: [
+          'RSTP 把端口状态简化为 Discarding、Learning、Forwarding，并用 Proposal/Agreement 握手代替传统 STP 的固定计时器迁移。下游端口在协商成功后可以更快进入转发。',
+          '边缘端口（edged-port）链路 Up 即进入转发，且终端上下线不产生拓扑变化；如果边缘端口收到 BPDU，会失去边缘属性，需要配合 BPDU 保护防止误接交换机。',
         ],
       },
       {
-        heading: 'STP 的根桥、根端口与阻塞端口',
+        heading: 'MSTP 实例与 VLAN 映射（进阶）',
         paragraphs: [
-          'STP 先选举根桥，再让每台非根交换机选出到根桥路径开销最小的根端口，并在每条链路上确定指定端口。',
-          '既不是根端口也不是指定端口的端口进入阻塞状态，从而把环剪成树。',
-        ],
-        bullets: ['根桥是树的顶点', '根端口指向根桥', '阻塞端口剪断环路'],
-      },
-      {
-        heading: '收敛与业务影响',
-        paragraphs: [
-          '拓扑变化后 STP 重新计算，端口状态迁移需要时间。收敛期间可能出现短暂丢包或重复帧。',
-          '不同 STP 版本的收敛速度不同，规划时要结合业务对中断时间的容忍度。',
+          'MSTP 在 CIST 的基础上把 VLAN 映射到多个 MSTI，每个实例独立选树，因此可以在不同实例中阻塞不同端口，实现 VLAN 级的负载分担。',
+          '同一 MSTP 区域要求区域名、修订级别和实例-VLAN 映射一致；本实验只运行 RSTP，未配置 MSTP，相关命令与实例结果属于进阶理论。',
         ],
       },
     ],
     proTheory: [
       {
-        heading: '端口状态迁移',
+        heading: '端口角色与状态对照',
         paragraphs: [
-          '传统 STP 的端口会经历阻塞、侦听、学习、转发等状态。侦听与学习阶段不转发用户数据，用于避免临时环路。',
-          '快速生成树等改进机制通过协商缩短收敛时间，但基本原理仍是把环剪成树。',
+          'STP 端口状态为 Blocking、Listening、Learning、Forwarding、Disabled；RSTP 合并为 Discarding、Learning、Forwarding，角色扩展为 Root、Designated、Alternate、Backup。',
+          'RSTP 中替代端口（Alternate）提供到根桥的备份路径，备份端口（Backup）提供到同一网段的备份路径。链路故障时，这些端口可以快速转为转发。',
         ],
       },
       {
-        heading: '管理面与业务面的边界',
+        heading: '路径开销与破平顺序',
         paragraphs: [
-          '管理地址通常配置在独立的 VLAN 或管理接口上，业务流量走业务 VLAN。两者共享物理设备但逻辑上分离。',
-          '管理面异常时，业务可能仍然正常，反之亦然。',
+          '华为交换机 GE 端口默认采用 IEEE 802.1t 长整型开销，1G 端口常见取值为 20000，可用 display stp interface 核对实际开销。根路径开销是沿路径累加的，不是单条链路的局部值。',
+          '当两端根路径开销相等时，比较发送者桥 ID；仍相等时比较发送者端口 ID。因此三角形中 B-C 链路究竟哪端成为替代端口，取决于 SW-B 与 SW-C 的桥 MAC。',
         ],
       },
       {
-        heading: '环路排查的观察点',
+        heading: 'MSTP 区域与实例的边界',
         paragraphs: [
-          '优先观察端口流量是否异常升高、MAC 表是否频繁变化、CPU 是否被广播处理占满。',
-          '确认环上端口角色后，再判断是 STP 未生效还是配置不一致。',
+          'MSTP 使用 stp mode mstp 切换模式，并在 stp region-configuration 下配置 region-name、revision-level 与 instance vlan 映射，执行 active region-configuration 后生效。',
+          '不同实例可以有不同的根桥和阻塞点，但所有实例共享 CIST 的连通性；配置不一致的设备会落入不同区域，跨区域按 CIST 计算。本实验未执行这些命令，不宣称 MSTP 结果。',
+        ],
+      },
+      {
+        heading: '管理面与业务面的取证边界',
+        paragraphs: [
+          '管理地址配置在 VLANIF99 上，业务终端位于 VLAN10；Trunk 同时放行两个 VLAN，但两者的二层转发表、广播域和故障域相互独立。',
+          'display stp 与 display stp brief 给出端口角色与状态，display mac-address 按 VLAN 给出学习结果，端到端 ping 给出业务或管理路径的最终可达性，三类证据要分别采集。',
         ],
       },
     ],
     lab: {
       platform: 'eNSP',
-      devices: ['3 台 S5700 交换机', '2 台 PC（业务终端）', '1 台 PC 或终端用于管理面验证'],
-      versions: '以合法可用的 VRP 镜像版本为准',
+      devices: ['3 台 S5700 交换机', '2 台 PC（PC1、PC2 业务终端）', '1 台 PC 或终端（mgmt 管理终端）'],
+      versions: 'eNSP 搭配合法可用的 S5700 VRP 镜像；端口名与命令细节以设备实际提示为准',
       requirements: [
-        '安装 eNSP 并准备合法可用的 VRP 镜像',
-        '先在隔离环境关闭 STP 观察风险，再启用 STP 对比',
-        '本实验只在隔离的教学环境中进行，不连接任何真实网络',
-        '本课拓扑用于机制示意；实验地址以本实验列表为准，二者不要求逐节点相同',
-        '命令可能因 VRP 版本差异调整，以设备实际提示为准',
+        '安装 eNSP 并准备合法可用的 S5700 VRP 镜像，三台交换机两两互连，两台业务 PC 与管理终端按端口表接入',
+        '全程保持 STP/RSTP 开启，不执行 stp disable，不人为制造失控广播风暴或长时间环路',
+        '先在基线状态完成 display 取证与 PC1↔PC2、mgmt↔交换机双向探测，再做故障注入',
+        '每个故障单独恢复（undo shutdown）并复测，确认回到基线后才进行下一个故障',
+        '本课拓扑用于机制示意，实验地址与端口以本实验列表为准，二者不要求逐节点相同',
+        'MSTP 只作进阶理论，本实验不配置实例，不对 MSTP 结果作实测断言',
       ],
       addressing: [
-        '业务网段：192.0.2.0/24',
-        'PC-1：192.0.2.11/24',
-        'PC-2：192.0.2.12/24',
-        '管理网段：198.51.100.0/24',
-        '管理终端：198.51.100.100/24',
-        '三台交换机管理地址：198.51.100.11 至 198.51.100.13',
+        '业务 VLAN10：PC1 192.0.2.10/24（SW-A G0/0/3），PC2 192.0.2.20/24（SW-B G0/0/3），同广播域直连互通，无需网关',
+        '管理 VLAN99：SW-A Vlanif99 198.51.100.11/24，SW-B 198.51.100.12/24，SW-C 198.51.100.13/24',
+        '管理终端 mgmt：198.51.100.100/24，接 SW-C G0/0/3（access VLAN99）',
+        'SW-A G0/0/1 ↔ SW-B G0/0/1：Trunk，允许 VLAN 10 与 99',
+        'SW-B G0/0/2 ↔ SW-C G0/0/1：Trunk，允许 VLAN 10 与 99',
+        'SW-C G0/0/2 ↔ SW-A G0/0/2：Trunk，允许 VLAN 10 与 99',
+        '接入端口：SW-A G0/0/3（VLAN10）、SW-B G0/0/3（VLAN10）、SW-C G0/0/3（VLAN99）均配置 stp edged-port enable',
+        'RSTP 根桥：SW-A stp priority 4096；SW-B、SW-C 保持 32768；三台统一 stp mode rstp',
       ],
       tasks: [
         {
-          title: '搭三角拓扑并在关闭 STP 时观察',
+          title: '建立 VLAN、Trunk、Access 与管理地址',
           steps: [
-            '三台交换机两两互连，两台 PC 分别接入不同交换机。',
-            '在隔离环境中关闭 STP。',
-            '从 PC-1 发送广播或大量 ping。',
-            '观察端口流量、CPU 与业务连通性。',
+            '三台交换机创建 VLAN 10 与 VLAN 99。',
+            '三条互联端口配置 Trunk 并放行 VLAN 10 与 99，两端允许列表必须一致。',
+            'PC1、PC2 接入端口配置 access VLAN10，mgmt 接入端口配置 access VLAN99，三个接入端口开启 stp edged-port enable。',
+            '三台交换机配置 Vlanif99 管理地址；PC1、PC2、mgmt 按地址表配置 IP。',
+            '三台统一 stp mode rstp，SW-A 设置 stp priority 4096，不关闭 STP。',
           ],
-          observe: '关闭 STP 后可能出现广播风暴，业务大面积丢包。',
+          observe: '三台交换机管理地址可互访，PC1 与 PC2 能互通，Trunk 两端 VLAN 允许列表一致。',
         },
         {
-          title: '启用 STP 并核对端口角色',
+          title: 'RSTP 基线与端口角色取证',
           steps: [
-            '在三台交换机上启用 STP。',
-            '指定其中一台为根桥。',
-            '查看根桥标识与各端口角色。',
-            '确认环上存在阻塞端口。',
+            '三台执行 display stp root，确认根桥标识一致且为 SW-A。',
+            '三台执行 display stp brief，记录每个互联端口与接入端口的角色和状态。',
+            '执行 display stp 与 display stp interface GigabitEthernet0/0/1，确认模式为 RSTP、BPDU 正常、路径开销符合预期。',
+            '执行 display mac-address vlan 10，确认 PC1 与 PC2 的 MAC 学习在对应接入端口。',
+            'PC1 ping 192.0.2.20，mgmt 依次 ping 198.51.100.11、.12、.13，记录基线结果。',
           ],
-          observe: '启用 STP 后业务恢复稳定，环上应有端口处于阻塞。',
+          observe: 'SW-A 的互联端口均为 DESI/FORWARDING；SW-B、SW-C 各有一个指向 SW-A 方向的 ROOT 端口；B-C 链路一端为 DESI、另一端为 ALTE/DISCARDING。',
         },
         {
-          title: '断开一条链路观察收敛',
+          title: '故障注入：断开 SW-A G0/0/1',
           steps: [
-            '记录当前阻塞端口位置。',
-            '断开环上一条链路。',
-            '观察端口角色变化与业务恢复时间。',
-            '恢复链路后再次观察。',
+            '记录故障前 SW-B 与 SW-C 的 display stp brief 以及 PC1↔PC2 的 ping 结果。',
+            '在 SW-A 上进入 interface GigabitEthernet0/0/1 执行 shutdown。',
+            '观察 SW-B、SW-C 的 display stp brief，确认原先的替代端口是否接替为根端口或指定端口。',
+            'PC1 持续 ping 192.0.2.20，观察是否短时丢包后恢复。',
+            '分别从 mgmt 探测 198.51.100.11、.12、.13，记录管理面结果。',
           ],
-          observe: '收敛期间出现短暂丢包，恢复后业务重新稳定。',
+          observe: 'SW-B 失去 G0/0/1 根端口后改走 SW-C 方向，B-C 链路上原替代端口转为转发；PC1↔PC2 可能出现少量丢包后恢复，端口角色重新稳定。',
+        },
+        {
+          title: '恢复与复核',
+          steps: [
+            '在 SW-A 上对 GigabitEthernet0/0/1 执行 undo shutdown。',
+            '等待链路与 RSTP 协商稳定，重复 display stp brief 与 display stp root。',
+            '再次从 PC1 ping 192.0.2.20，从 mgmt 探测三个管理地址。',
+            '确认端口角色回到基线，业务与管理探测都恢复。',
+          ],
+          observe: 'A-B 链路恢复后，B-C 链路上的端口回到替代/阻塞角色，端到端探测恢复正常。',
+        },
+        {
+          title: '对照：管理面单独失效',
+          steps: [
+            '确认 PC1↔PC2 正常、mgmt 到三个管理地址均通。',
+            '在 SW-C 上执行 interface Vlanif 99 与 shutdown，只关闭 SW-C 自身管理接口。',
+            '从 mgmt 探测 198.51.100.13、.11、.12，并同时探测 PC1↔PC2。',
+            '执行 undo shutdown 恢复管理接口，再次复测。',
+          ],
+          observe: '到 SW-C 自身管理地址失败时，VLAN99 的二层转发仍可让 mgmt 到 SW-A/SW-B 管理地址可达，业务 VLAN10 的 PC1↔PC2 不受影响。',
         },
       ],
       commands: [
         {
-          title: 'STP 模式、根桥与状态检查（VRP，命令随版本可能调整）',
+          title: 'SW-A 完整配置（RSTP 根桥，VRP 命令随版本可能调整）',
           language: 'text',
           code: `system-view
 sysname SW-A
-stp mode stp
-stp root primary
-display stp
-display stp brief`,
+vlan batch 10 99
+stp mode rstp
+stp priority 4096
+interface GigabitEthernet0/0/1
+ port link-type trunk
+ port trunk allow-pass vlan 10 99
+ quit
+interface GigabitEthernet0/0/2
+ port link-type trunk
+ port trunk allow-pass vlan 10 99
+ quit
+interface GigabitEthernet0/0/3
+ port link-type access
+ port default vlan 10
+ stp edged-port enable
+ quit
+interface Vlanif 99
+ ip address 198.51.100.11 255.255.255.0
+ quit`,
         },
         {
-          title: '关闭与恢复 STP 的对比观察（VRP，命令随版本可能调整）',
+          title: 'SW-B 完整配置（RSTP 非根桥，VRP 命令随版本可能调整）',
           language: 'text',
           code: `system-view
-stp disable
-display stp brief
-stp enable
-display stp brief`,
+sysname SW-B
+vlan batch 10 99
+stp mode rstp
+stp priority 32768
+interface GigabitEthernet0/0/1
+ port link-type trunk
+ port trunk allow-pass vlan 10 99
+ quit
+interface GigabitEthernet0/0/2
+ port link-type trunk
+ port trunk allow-pass vlan 10 99
+ quit
+interface GigabitEthernet0/0/3
+ port link-type access
+ port default vlan 10
+ stp edged-port enable
+ quit
+interface Vlanif 99
+ ip address 198.51.100.12 255.255.255.0
+ quit`,
         },
         {
-          title: '接入端口边缘设置（VRP，命令随版本可能调整）',
+          title: 'SW-C 完整配置（RSTP 非根桥，管理接入，VRP 命令随版本可能调整）',
+          language: 'text',
+          code: `system-view
+sysname SW-C
+vlan batch 10 99
+stp mode rstp
+stp priority 32768
+interface GigabitEthernet0/0/1
+ port link-type trunk
+ port trunk allow-pass vlan 10 99
+ quit
+interface GigabitEthernet0/0/2
+ port link-type trunk
+ port trunk allow-pass vlan 10 99
+ quit
+interface GigabitEthernet0/0/3
+ port link-type access
+ port default vlan 99
+ stp edged-port enable
+ quit
+interface Vlanif 99
+ ip address 198.51.100.13 255.255.255.0
+ quit`,
+        },
+        {
+          title: '基线与端到端取证',
+          language: 'text',
+          code: `display stp root
+display stp
+display stp brief
+display stp interface GigabitEthernet0/0/1
+display mac-address vlan 10
+display mac-address vlan 99
+ping -a 192.0.2.10 192.0.2.20
+ping -a 198.51.100.100 198.51.100.11
+ping -a 198.51.100.100 198.51.100.12
+ping -a 198.51.100.100 198.51.100.13`,
+        },
+        {
+          title: '故障注入与恢复：SW-A G0/0/1',
           language: 'text',
           code: `system-view
 interface GigabitEthernet0/0/1
- stp edged-port enable
+ shutdown
  quit
-display stp interface GigabitEthernet0/0/1`,
+display stp brief
+display interface GigabitEthernet0/0/1
+system-view
+interface GigabitEthernet0/0/1
+ undo shutdown
+ quit
+display stp brief`,
+        },
+        {
+          title: '管理面独立对照：SW-C Vlanif99',
+          language: 'text',
+          code: `system-view
+interface Vlanif 99
+ shutdown
+ quit
+display interface Vlanif 99
+system-view
+interface Vlanif 99
+ undo shutdown
+ quit
+display interface Vlanif 99`,
         },
       ],
       verification: [
-        '启用 STP 后环上存在阻塞端口。',
-        '根桥标识在三台交换机上一致。',
-        '业务终端在稳定状态下能持续互通。',
-        '断开一条链路后业务能够恢复。',
-        '管理终端能访问管理地址，且与业务探测结果分别记录。',
+        'display stp root 在三台交换机上显示同一个根桥，SW-A 因 priority 4096 当选。',
+        'display stp brief 中 SW-A 互联端口为 DESI/FORWARDING，SW-B 与 SW-C 各有 ROOT 端口，B-C 链路一端为 ALTE/DISCARDING。',
+        'display stp 显示协议模式为 RSTP，BPDU 收发正常；接入端口在 display stp brief 中带 EDGE 标记。',
+        'display mac-address vlan 10 在 SW-A、SW-B 上能看到 PC1、PC2 的 MAC，display mac-address vlan 99 能看到管理侧表项。',
+        '基线时 PC1 ping 192.0.2.20 通，mgmt ping 198.51.100.11、.12、.13 均通。',
+        'shutdown SW-A G0/0/1 后替代端口接替，PC1↔PC2 短时丢包后恢复；undo shutdown 后端口角色与探测结果回到基线。',
+        'shutdown SW-C Vlanif99 时到 198.51.100.13 失败，但 PC1↔PC2 与到 .11/.12 的管理探测仍可通。',
       ],
       expected: [
-        '关闭 STP 时出现广播风暴风险，业务明显异常。',
-        '启用 STP 后广播被限制在树形路径上，业务恢复。',
-        '断链后阻塞端口角色变化，短暂丢包后恢复。',
+        'RSTP 稳定后环上只有一个端口处于替代/丢弃状态，其余链路按树转发。',
+        '断开 SW-A G0/0/1 后 SW-B 改经 SW-C 到根桥，B-C 链路上的替代端口转为转发。',
+        'RSTP 对链路直接 Down 的切换快于等待 BPDU 超时，但 MAC 重学习仍会造成短时中断，具体时长以设备实际表现为准，本课不给出毫秒数值。',
+        '管理 VLANIF99 失效只影响到该接口的探测，不改变 VLAN10 的业务转发。',
+        'MSTP 未配置，因此不产生实例、实例根桥或实例阻塞端口的结果。',
       ],
       faults: [
-        'STP 未启用或端口被错误设置为不参与。',
-        '根桥配置不一致导致频繁重新选举。',
-        '接入端口未设置边缘属性，终端上下线引发拓扑变化。',
-        '管理 VLAN 与业务 VLAN 混用导致管理面异常。',
+        'SW-A G0/0/1 被 shutdown，根桥的一条有效上联中断，SW-B 需改走 SW-C。',
+        'SW-C Vlanif99 被 shutdown，管理面到 SW-C 自身地址失效。',
+        'Trunk 允许列表漏放 VLAN 99 或 VLAN 10，分别造成管理或业务跨交换机不通。',
+        '接入端口漏配 stp edged-port enable，PC 上下线可能引发拓扑变化。',
+        '三台未统一 stp mode rstp，或 SW-A 未设置 priority 4096，导致根桥与端口角色不符合预期。',
+        '把替代/丢弃端口误判为链路故障并更换线路。',
       ],
       recovery: [
-        '在全部相关交换机上启用 STP 并统一模式。',
-        '固定根桥，避免角色反复变化。',
-        '把终端接入端口设为边缘端口，减少无谓收敛。',
+        '对 SW-A GigabitEthernet0/0/1 执行 undo shutdown，等待 RSTP 协商稳定。',
+        '对 SW-C Vlanif 99 执行 undo shutdown，恢复管理接口。',
+        '统一三台 Trunk 的允许列表，补回 VLAN 10 与 99。',
+        '补齐接入端口的 stp edged-port enable，统一 stp mode rstp。',
+        '先看 display stp brief 的端口角色，再决定是否处理链路，不把替代端口当成故障。',
       ],
       status: 'guide-only',
       statusNote,
-      sources: [docSources.huawei, docSources.nist800115, docSources.gb22239, docSources.rfc5737],
+      sources: [docSources.huawei, docSources.nist800115, docSources.rfc5737],
     },
     challenges: [
       {
         id: 'l2-loop-stp-c1',
         kind: 'choice',
-        reviewStepIds: ['l2-loop-stp-s4'],
-        prompt: 'STP 中某个端口显示阻塞，最合理的解释是什么？',
-        hint: '阻塞是协议主动行为还是硬件故障？',
+        reviewStepIds: ['l2-loop-stp-s3'],
+        prompt:
+          'SW-A 单独配置 stp priority 4096，SW-B 与 SW-C 保持 32768。某条交换机互联链路上，一端显示 DESI/FORWARDING，另一端显示 ALTE/DISCARDING。最合理的解释是什么？',
+        hint: '先确认根桥，再比较两端到根桥的根路径开销；开销相等时看发送者桥 ID。',
         options: [
           {
             id: 'l2-loop-stp-c1-a',
-            label: '链路硬件损坏',
+            label: '替代端口所在链路已损坏，应立即更换线路',
             correct: false,
-            explanation: '阻塞是协议为剪断环路而主动设置的状态，端口物理状态可能仍正常。',
+            explanation: 'ALTE/DISCARDING 是 RSTP 的正常角色，链路仍可收发 BPDU 并作为备份路径。',
           },
           {
             id: 'l2-loop-stp-c1-b',
-            label: '协议主动剪断环路',
+            label: 'SW-A 为根桥；该链路两端根路径开销相等，比较发送者桥 ID 后较小一侧成为指定端口，另一侧作为替代端口剪断环路',
             correct: true,
-            explanation: 'STP 把冗余端口置为阻塞，使环状拓扑变成无环的树。',
+            explanation:
+              'priority 4096 让 SW-A 稳定当选根桥。两端根路径开销相等时按发送者桥 ID 破平，未被选为指定端口的一端成为替代端口，保留为故障时的备份。',
           },
           {
             id: 'l2-loop-stp-c1-c',
-            label: '该端口一定配置错误',
+            label: 'SW-A 不是根桥，所以出现替代端口',
             correct: false,
-            explanation: '阻塞可能是正常选举结果，不能直接判定为配置错误。',
+            explanation: 'SW-A 的桥优先级更小，应稳定当选根桥；替代端口的出现与根桥位置不矛盾。',
+          },
+          {
+            id: 'l2-loop-stp-c1-d',
+            label: '该端口被手工 shutdown，因此显示丢弃',
+            correct: false,
+            explanation: '手工 shutdown 的端口不会以 ALTE 角色参与 RSTP 协商，display stp brief 会体现链路 Down。',
           },
         ],
-        explanation: '阻塞端口是 STP 的正常工作结果，不代表链路故障。',
+        explanation:
+          'RSTP 的替代端口是协议主动剪环的结果，不是链路故障。判断时先看 display stp root 确认根桥，再结合 display stp brief 的端口角色和 display stp interface 的路径开销。',
       },
       {
         id: 'l2-loop-stp-c2',
         kind: 'open',
-        reviewStepIds: ['l2-loop-stp-s3', 'l2-loop-stp-s5'],
-        prompt: 'STP 收敛期间业务出现短暂丢包，你会如何判断这是正常收敛还是环路未消除？',
-        hint: '从端口角色、MAC 表稳定性、流量曲线和恢复时间观察。',
+        reviewStepIds: ['l2-loop-stp-s5', 'l2-loop-stp-s6'],
+        prompt:
+          '断开 SW-A G0/0/1 并恢复后，PC1↔PC2 短暂中断后恢复，但 mgmt 到 SW-C 的 198.51.100.13 始终不通。能否据此判定业务环未收敛？请说明你分别用哪些证据判断。',
+        hint: '业务 VLAN10 与管理 VLAN99 分开取证：端口角色、MAC 表、端到端探测各看一遍。',
         explanation:
-          '正常收敛的丢包时间有限，收敛完成后端口角色稳定、MAC 表不再频繁抖动、流量恢复到正常水平。若丢包持续、端口角色反复变化、MAC 表持续抖动且流量居高不下，则更像环路未消除或 STP 配置不一致。',
+          '不能。业务侧要看 PC1 ping 192.0.2.20 是否稳定恢复、SW-A/SW-B 的 display mac-address vlan 10 是否在接入端口学到 PC1/PC2，以及 display stp brief 中相关端口角色是否在恢复后稳定，不再反复变化。管理侧要单独看 mgmt 到 198.51.100.11、.12、.13 的探测，并检查 SW-C Vlanif99 与 G0/0/3 的状态。管理 VLAN 失效可能只影响管理面，PC1↔PC2 仍可正常转发，管理不通不等于业务断；两类证据必须分别采集，不能用管理失败直接推出业务未收敛。',
       },
     ],
     summary: [
-      '广播在无环拓扑中有界扩散，在成环拓扑中会反复放大。',
-      'STP 通过根桥、根端口和阻塞端口把环剪成树。',
-      '阻塞端口是协议选择，不代表链路损坏。',
-      '收敛期间短暂丢包正常，持续异常要查环路与配置。',
+      '无环拓扑中广播与未知单播有界泛洪，三角形拓扑会形成回路并放大流量。',
+      'STP 通过根桥、根端口、指定端口与替代端口把环剪成树。',
+      'SW-A priority 4096 稳定为根桥；替代端口是协议主动剪环的结果，不代表链路损坏。',
+      'RSTP 用 BPDU 与 Proposal/Agreement 加快收敛，边缘端口避免终端上下线引发拓扑变化。',
+      '断开根桥有效上联后替代端口接替，业务短时中断后恢复；管理 VLAN 与业务 VLAN 要分别取证。',
     ],
     misconceptions: [
       {
-        wrong: '端口阻塞说明线坏了。',
-        right: '阻塞是 STP 主动剪环的结果，物理链路可能完全正常。',
+        wrong: '端口显示丢弃或阻塞，说明线坏了。',
+        right: '这是 RSTP 主动剪环的结果，替代端口仍可收发 BPDU 并在故障时接替。',
       },
       {
         wrong: '多接一条线总是提升可靠性。',
-        right: '二层冗余链路会形成环路，需要 STP 等机制配合。',
+        right: '二层冗余会形成环路，需要 RSTP 等机制配合才能既保留冗余又避免风暴。',
       },
       {
-        wrong: '管理口不通就是业务全断。',
-        right: '管理面与业务面可能分离，要分别验证。',
+        wrong: '管理 ping 不通就是业务全断。',
+        right: '管理 VLAN99 与业务 VLAN10 属于不同广播域，要分别用端到端探测和 MAC 表取证。',
+      },
+      {
+        wrong: 'RSTP 收敛就一定完全不丢包。',
+        right: 'RSTP 缩短了状态迁移，但链路切换与 MAC 重学习仍可能造成短时中断，具体时长以实测为准。',
       },
     ],
-    sources: [docSources.huawei, docSources.nist800115, docSources.gb22239, docSources.rfc5737],
+    sources: [docSources.huawei, docSources.nist800115, docSources.rfc5737],
     publicationStatus: 'published',
   },
   {

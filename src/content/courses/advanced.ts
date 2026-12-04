@@ -626,7 +626,7 @@ display mpls lsp`,
     level: 'L4',
     minutes: 55,
     goals: [
-      '用 ext-pc 203.0.113.3/29 → app-srv 192.0.2.20/24 的跨网段请求证明流量经过当前 Master 与 VIP 回程，用 adm-pc .40 → app .20 的同网段对照说明该流量不经过 VIP。',
+      '用 ext-pc 203.0.113.3/29 → app-srv 192.0.2.20/24 的跨网段请求证明流量经过当前 Master 与 VIP 回程（回程可由外网 L2 直接到 .3，upstream .6 不必然出现），用 adm-pc .40 → app .20 的同网段对照说明该流量由内网 S5700 直接转发、core-sw 不必然经过。',
       '说明 VRRP 只迁移虚拟 IP 与虚拟 MAC，不迁移上游静态回程，也不迁移状态化会话。',
       '把故障 A（内口 G0/0/0 shutdown）与故障 B（外口 G0/0/1 shutdown 触发 track）分开执行，并解释顺序不可颠倒的原因。',
       '说明上游静态回程 203.0.113.1/203.0.113.2 不会自动跟随 VRRP，故障时必须手工删除 .1 让 .2 生效，恢复时再手工加回 .1，并检查正反路径。',
@@ -641,12 +641,12 @@ display mpls lsp`,
       {
         id: 'ha-step-vrrp',
         title: 'VRRP 只移动虚拟网关',
-        plainText: '内网主机只有一个默认网关 192.0.2.254。它不属于 fw-a 或 fw-b 的物理接口，而是 VRRP vrid 10 的虚拟 IP；虚拟 MAC 00-00-5E-00-01-0A 由当前 Master 持有并响应 ARP。fw-a 内口 192.0.2.1/24、优先级 120，fw-b 内口 192.0.2.2/24、优先级 100。注意：adm-pc .40 访问 app-srv .20 是同网段，包在 core-sw 与内网 S5700 的二层域内转发，根本不经过 .254，因此同网段 ping 不能证明 VRRP 网关路径。',
-        professionalText: 'VRRP 把一组路由器抽象成一个虚拟路由器：Master 持有虚拟 IP 并代理 ARP，Backup 监听通告。虚拟 MAC 固定为 00-00-5E-00-01-{VRID}，本课 VRID 10 即 00-00-5E-00-01-0A。本实验真正覆盖 VIP 的是跨网段路径：ext-pc 203.0.113.3/29 的目的 192.0.2.20/24 不同网段，ext-pc 先把包交给默认网关 203.0.113.6；upstream 按静态回程 192.0.2.0/24 via 203.0.113.1（或故障时 .2）送到当前 Master 的外口，Master 再从内口转给 app-srv。回程 app-srv 的默认网关是 VIP 192.0.2.254，包先到当前 Master，再由外口交给 upstream，最后回到 ext-pc。只有这条跨网段路径同时依赖当前 Master 的上行接口与 VIP 回程；adm-pc .40 → app .20 仅作为不受网关切换影响的二层对照。',
+        plainText: '内网主机只有一个默认网关 192.0.2.254。它不属于 fw-a 或 fw-b 的物理接口，而是 VRRP vrid 10 的虚拟 IP；虚拟 MAC 00-00-5E-00-01-0A 由当前 Master 持有并响应 ARP。fw-a 内口 192.0.2.1/24、优先级 120，fw-b 内口 192.0.2.2/24、优先级 100。注意：adm-pc .40 访问 app-srv .20 是同网段，包由内网 S5700 在同一 VLAN10 内直接二层转发，core-sw 不必然在该同网段路径上，也根本不经过 .254，因此同网段 ping 不能证明 VRRP 网关路径。外网侧 ext-pc .3、fw-a .1、fw-b .2、upstream .6 同在 203.0.113.0/29 L2：跨网段回程在 app→VIP→当前 Master 后，Master 外口可直接二层送到 ext-pc .3，upstream .6 不必然在回程路径；若 ext-pc 接受 ICMP Redirect，去程也可能从 .6 改为直发当前 Master 外口。',
+        professionalText: 'VRRP 把一组路由器抽象成一个虚拟路由器：Master 持有虚拟 IP 并代理 ARP，Backup 监听通告。虚拟 MAC 固定为 00-00-5E-00-01-{VRID}，本课 VRID 10 即 00-00-5E-00-01-0A。本实验真正覆盖 VIP 的是跨网段路径：ext-pc 203.0.113.3/29 的目的 192.0.2.20/24 不同网段，ext-pc 先把包交给默认网关 203.0.113.6；upstream 按静态回程 192.0.2.0/24 via 203.0.113.1（或故障时 .2）送到当前 Master 的外口，Master 再从内口转给 app-srv。回程 app-srv 的默认网关是 VIP 192.0.2.254，包先到当前 Master，再由外口转发；由于当前 Master 的外口与 ext-pc .3 共享 203.0.113.0/29 外网 L2，回程可以直接二层送达 .3，upstream .6 不必然出现在回程路径。去程首包交给 .6 后，.6 若发现下一跳 .1/.2 与源 .3 同网段，可能向 ext-pc 发送 ICMP Redirect；ext-pc 接受时后续去程会改为直发当前 Master 外口。只有这条跨网段路径同时依赖当前 Master 的上行接口与 VIP 回程；adm-pc .40 → app .20 由内网 S5700 直接二层交换，core-sw 不必然在该路径上，仅作为不受网关切换影响的对照。',
         focusNodeIds: ['ext-pc', 'fw-a', 'fw-b', 'vrrp-gw', 'core-sw', 'app-srv', 'adm-pc'],
         focusEdgeIds: ['ha-inet-ext', 'ha-inet-fwa', 'ha-inet-fwb', 'ha-fwa-vrrp', 'ha-fwb-vrrp', 'ha-vrrp-core', 'ha-core-app', 'ha-core-adm'],
-        evidenceText: 'display vrrp 看 State、Virtual IP 与 Master IP；display arp 看 192.0.2.254 对应 00-00-5e-00-01-0a；ext-pc 上 ping 与 traceroute 192.0.2.20 看跨网段路径；adm-pc 上 ping 192.0.2.20 作为同网段对照。',
-        directionHints: ['先用跨网段请求覆盖 VIP', '再用同网段对照排除网关', '最后核对虚拟 MAC 归属'],
+        evidenceText: 'display vrrp 看 State、Virtual IP 与 Master IP；display arp 看 192.0.2.254 对应 00-00-5e-00-01-0a；ext-pc 若为 Linux，用 ip route get 192.0.2.20 记录实际下一跳，再用 ping 与 traceroute 看跨网段路径；在 Master 上 display arp 与接口计数确认回程是否直接到 .3；adm-pc 上 ping 192.0.2.20，并用 ip neigh 与内网 S5700 的 display mac-address 确认同网段直接转发，core-sw 不必然在路径上。',
+        directionHints: ['先用跨网段请求覆盖 VIP', '再用同网段对照排除网关', '最后用源端下一跳与 ARP 核对回程'],
       },
       {
         id: 'ha-step-preempt',
@@ -691,12 +691,12 @@ display mpls lsp`,
       {
         id: 'ha-step-boundary',
         title: '控制面、数据面、业务面分开看',
-        plainText: '判断切换是否真的保住业务，要同时给出三层证据：控制面看 VRRP 状态、track 与抢占；数据面看虚拟 MAC、ARP、路由下一跳与内外接口计数；业务面看一次真实的跨网段 HTTP/数据库请求与同网段对照。只报“切换成功”或只 ping 通 VIP 不能说明连接连续。',
-        professionalText: '控制面证据回答“谁应该转发”，数据面证据回答“包实际怎么走”，业务面证据回答“应用是否可用”。三者可能不一致：VRRP Master 正常但上游回程仍指向旧设备、VIP 可 ping 但策略拒绝新连接、同网段对照仍通但跨网段失败。排障顺序是先控制面确认角色，再数据面确认路径与回程，最后用业务请求闭环；恢复后重复同一组证据，形成可对比的记录。纯 AR 环境不把会话表当作证据，状态化平台另测。',
+        plainText: '判断切换是否真的保住业务，要同时给出三层证据：控制面看 VRRP 状态、track 与抢占；数据面看虚拟 MAC、ARP、路由下一跳与内外接口计数；业务面看一次真实的跨网段 HTTP/数据库请求与同网段对照。同网段 adm→app 由内网 S5700 直接二层转发，core-sw 不必然在路径上；跨网段回程经 VIP 到当前 Master 后，Master 外口与 ext-pc .3 同在外网 L2，可直接送达 .3，upstream .6 不必然在回程。只报“切换成功”或只 ping 通 VIP 不能说明连接连续。',
+        professionalText: '控制面证据回答“谁应该转发”，数据面证据回答“包实际怎么走”，业务面证据回答“应用是否可用”。三者可能不一致：VRRP Master 正常但上游回程仍指向旧设备、VIP 可 ping 但策略拒绝新连接、同网段对照仍通但跨网段失败。路径要按实际转发记录：同网段 adm→app 可能只经内网 S5700；跨网段回程可能由当前 Master 外口直接送达 ext-pc .3，upstream .6 不一定出现。不要用拓扑位置推断，必须看源端实际下一跳、ARP、MAC 表与抓包。排障顺序是先控制面确认角色，再数据面确认路径与回程，最后用业务请求闭环；恢复后重复同一组证据，形成可对比的记录。纯 AR 环境不把会话表当作证据，状态化平台另测。',
         focusNodeIds: ['app-srv', 'db-srv', 'adm-pc', 'core-sw', 'ext-pc'],
         focusEdgeIds: ['ha-core-app', 'ha-core-db', 'ha-core-adm', 'ha-inet-ext'],
-        evidenceText: '同时记录 display vrrp、display ip routing-table、display arp、接口计数与一次跨网段业务请求结果；同网段 adm→app 对照；恢复抢占后重复测量。',
-        directionHints: ['控制面先确认', '数据面再确认', '业务面最后确认'],
+        evidenceText: '同时记录 display vrrp、display ip routing-table、display arp、接口计数与一次跨网段业务请求结果；ext-pc 用 ip route get 记录去程实际下一跳，Master 外口用 display arp 与接口计数核对回程是否直接到 .3；同网段 adm→app 用内网 S5700 display mac-address 对照；恢复抢占后重复测量。',
+        directionHints: ['控制面先确认', '数据面按实际下一跳确认', '业务面最后确认'],
       },
     ],
     why: [
@@ -737,7 +737,7 @@ display mpls lsp`,
         heading: '同网段与跨网段是两条判据',
         paragraphs: [
           '192.0.2.0/24 内主机互访时，目的地址与源地址同网段，主机直接 ARP 目的主机，交换机按 MAC 二层转发，不经过默认网关。adm .40 → app .20 属于这一类。',
-          'ext-pc 203.0.113.3/29 → app 192.0.2.20/24 是跨网段，必须经过 ext-pc 的网关 .6、上游回程与当前 Master 的外口/内口，回程再由 app 的网关 VIP .254 返回。只有这条路径能证明 VIP 与当前 Master 的作用。',
+          'ext-pc 203.0.113.3/29 → app 192.0.2.20/24 是跨网段：去程首包交给网关 .6（或被 ICMP Redirect 后的当前 Master 外口），upstream 按静态回程 .1/.2 送到当前 Master 外口，再由内口转给 app；回程由 app 的网关 VIP .254 到当前 Master，之后可由外网 L2 直接送达 ext-pc .3，upstream .6 不必然在回程。只有这条跨网段路径能证明 VIP 与当前 Master 的作用。',
         ],
         bullets: ['同网段看二层转发', '跨网段看网关与回程', '同网段 ping 不能证明 VIP 路径'],
       },
@@ -794,12 +794,16 @@ display mpls lsp`,
       versions: '以合法取得且受支持的镜像版本为准',
       requirements: [
         '内网 S5700 端口表：G0/0/1 ↔ fw-a G0/0/0（192.0.2.1/24），G0/0/2 ↔ fw-b G0/0/0（192.0.2.2/24），G0/0/3 ↔ core-sw G0/0/24，G0/0/4 ↔ app-srv（192.0.2.20/24），G0/0/5 ↔ db-srv（192.0.2.30/24），G0/0/6 ↔ adm-pc（192.0.2.40/24）；全部同一 VLAN 10、同一 192.0.2.0/24，VIP 192.0.2.254。',
+        '内网 S5700 的 G0/0/4 app 与 G0/0/6 adm 同处 VLAN10；adm .40 → app .20 由内网 S5700 在同一 VLAN 内二层直接转发，core-sw 不必然在该同网段路径上，不要用 core-sw 的位置推断同网段转发。',
         '外网 S5700 端口表：G0/0/1 ↔ fw-a G0/0/1（203.0.113.1/29），G0/0/2 ↔ fw-b G0/0/1（203.0.113.2/29），G0/0/3 ↔ upstream G0/0/1（203.0.113.6/29），G0/0/4 ↔ ext-pc（203.0.113.3/29）；全部同一 VLAN 20、同一 203.0.113.0/29。',
+        'ext-pc .3 与 fw-a .1、fw-b .2、upstream .6 同处外网 203.0.113.0/29 L2。app→VIP→当前 Master 的回程可以从 Master 外口直接二层送到 ext-pc .3，upstream .6 不必然在回程路径；去程首包默认交给 .6，若 ext-pc 接受上游发出的 ICMP Redirect，后续可能改为直发当前 Master 外口。路径判断以源端实际下一跳与 ext-pc 抓包为准。',
         '两台 S5700 是共享 L2，不是 fw-a 与 fw-b 之间的直连；fw-a/fw-b 的内外口分别接入各自共享二层，VIP 不是物理设备。',
         '两台 AR 配置同一 VRRP 组 vrid 10、虚拟 IP 192.0.2.254；fw-a 优先级 120、fw-b 优先级 100，两者都配置 preempt-mode timer delay 30；fw-a 配置 track interface GigabitEthernet0/0/1 reduced 30。',
         'fw-a 与 fw-b 的默认路由均为 0.0.0.0/0 → 203.0.113.6；track 只反映本设备 G0/0/1 状态，不检测 upstream 整机转发故障。',
         'upstream 静态回程初始为 192.0.2.0/24 via 203.0.113.1 主、via 203.0.113.2 preference 70 备；故障时手工删除 via .1 让 .2 生效，恢复时手工加回 .1。',
         '不要使用 192.0.2.0/24 via 192.0.2.254 作为成功基线：没有可解析路径时 VRP 不安装该静态路由，display ip routing-table 看不到它。',
+        '实验若需要稳定覆盖 .6 的去程，可用独立外部测试网段（ext-pc 不与该 /29 共享 L2），或在 ext-pc 上关闭/忽略 ICMP Redirect（例如 Linux sysctl net.ipv4.conf.all.accept_redirects=0 与 net.ipv4.conf.default.accept_redirects=0），并用 ip route get 记录源端实际下一跳；回程由外网 L2 直接到 .3 是正常转发，不写成 upstream 故障。',
+        '保持手工上游 .1/.2 证据：删除 via .1 让 .2 生效、恢复时加回 .1；正向看源端下一跳，反向看当前 Master 外口 ARP、接口计数与 ext-pc 收包，不能因为回程不经过 .6 就否定手工切换证据。',
         'eNSP 的 AR 路由器不提供 HRP 或状态化会话同步，本实验只验证无状态转发、VRRP 与上游回程；EVE-NG 合法安全设备镜像的状态化同步作为另测，不在本实验伪造 hrp 命令或会话表。',
         '所有地址为合成实验地址，不对应任何真实网络；app/db/adm 的默认网关统一为 192.0.2.254，ext-pc 默认网关为 203.0.113.6。',
       ],
@@ -816,6 +820,9 @@ display mpls lsp`,
         'db-srv · 192.0.2.30/24 · GW 192.0.2.254 · 内网 S5700 G0/0/5',
         'adm-pc · 192.0.2.40/24 · GW 192.0.2.254 · 内网 S5700 G0/0/6',
         '上游静态回程（初始）· 192.0.2.0/24 via 203.0.113.1 主、via 203.0.113.2 preference 70 备',
+        '正向路径 · ext-pc .3 → app .20 · 默认下一跳 203.0.113.6；若接受 ICMP Redirect 或改用独立外部测试段，实际下一跳以 ip route get 为准',
+        '回程路径 · app .20 → VIP .254 → 当前 Master → ext-pc .3 · Master 外口与 .3 同在外网 L2，可直接送达，upstream .6 不必然在回程',
+        '同网段路径 · adm .40 → app .20 · 内网 S5700 VLAN10 二层直接转发，core-sw 不必然经过',
         '故障切换 · 删除 via 203.0.113.1，使 via 203.0.113.2 生效；恢复时加回 via 203.0.113.1',
       ],
       tasks: [
@@ -826,9 +833,12 @@ display mpls lsp`,
             '在 fw-a 与 fw-b 上 display vrrp verbose，确认 fw-a 为 Master、优先级 120，fw-b 为 Backup、优先级 100，两者 preempt delay 均为 30。',
             '在 core-sw 与 adm-pc 上 display arp，确认 192.0.2.254 对应虚拟 MAC 00-00-5e-00-01-0a。',
             '在 upstream 上 display ip routing-table 192.0.2.0，确认优选下一跳为 203.0.113.1、备用 via 203.0.113.2 preference 70。',
-            '从 adm-pc ping 192.0.2.20，记录同网段对照；从 ext-pc ping 192.0.2.20，记录跨网段正例；确认两条路径都通，并在 ext-pc 上 traceroute 192.0.2.20。',
+            '从 adm-pc ping 192.0.2.20，记录同网段对照；在内网 S5700 上 display mac-address 确认 app 的 MAC 出端口，说明该流量由内网 S5700 直接二层转发，core-sw 不必然在路径上。',
+            '从 ext-pc ping 192.0.2.20，记录跨网段正例；在 ext-pc 上（Linux）执行 ip route get 192.0.2.20，记录实际下一跳是 .6 还是当前 Master 外口。',
+            '若 ext-pc 接受 ICMP Redirect 导致下一跳变化，记录原现象；需要稳定覆盖 .6 时，改用独立外部测试段或关闭/忽略 ICMP Redirect 后重测。',
+            '在当前 Master 外口 display arp 与 display interface 计数，在 ext-pc 抓包确认回程是否直接到 .3；不要假设回程必经 upstream .6。',
           ],
-          observe: '同网段 adm→app 在 core-sw 与内网 S5700 二层转发，不经过 VIP；跨网段 ext→app 经 .6、upstream 回程 .1、fw-a 外口/内口到 app，回程经 app 网关 .254 回到 fw-a。只有跨网段路径覆盖 VIP。',
+          observe: '同网段 adm→app 由内网 S5700 直接二层转发，core-sw 不必然在路径上；跨网段 ext→app 去程首包经 .6（或 Redirect 后的实际下一跳）、upstream 回程 .1/.2、当前 Master 外口/内口到 app；回程经 VIP .254 到当前 Master 后可直接外网 L2 到 ext-pc .3，upstream .6 不必然出现。只有跨网段路径覆盖 VIP。',
         },
         {
           title: '故障 A：shutdown fw-a 内口 G0/0/0',
@@ -849,7 +859,7 @@ display mpls lsp`,
             '等待约 30 秒抢占延迟，在 fw-a 与 fw-b 上 display vrrp，确认 fw-a 回到 Master、fw-b 回到 Backup。',
             '此时 upstream 仍优选 .2，说明去程可能经 fw-b、回程经 VIP 到 fw-a，出现非对称路径；记录而不是直接宣布业务恢复。',
             '在 upstream 上重新加回 192.0.2.0/24 via 203.0.113.1，display ip routing-table 192.0.2.0 确认优选 .1。',
-            '从 ext-pc ping 与 curl 192.0.2.20，并从 app-srv 反向测试到 203.0.113.3，确认正反路径一致。',
+            '从 ext-pc ping 与 curl 192.0.2.20，并从 app-srv 反向测试到 203.0.113.3；在 ext-pc 上 ip route get 192.0.2.20，在当前 Master 外口 display arp 与接口计数，记录正反路径及 .6 是否出现。',
           ],
           observe: 'A 的恢复必须同时完成内口 undo、30 秒抢占确认和上游 .1 回程恢复；只看到 fw-a Master 就宣布恢复，会漏掉上游方向仍指向 .2 的非对称窗口。',
         },
@@ -1051,8 +1061,9 @@ display ip routing-table 192.0.2.0`,
       ],
       verification: [
         '基线：fw-a 为 Master、优先级 120，fw-b 为 Backup、优先级 100，两者 preempt delay 30；192.0.2.254 对应虚拟 MAC 00-00-5e-00-01-0a。',
-        '同网段对照：adm-pc .40 → app .20 在 core-sw 与内网 S5700 二层转发，切换前后保持可用，不经过 VIP。',
-        '跨网段正例：ext-pc .3 → app .20 经 upstream .6、回程 .1 与当前 Master 成功；回程经 app 网关 VIP .254。',
+        '同网段对照：adm-pc .40 → app .20 由内网 S5700 VLAN10 二层直接转发，core-sw 不必然在路径上，切换前后保持可用，不经过 VIP。',
+        '跨网段正例：ext-pc .3 → app .20 去程首包经 upstream .6（或 ICMP Redirect 后的实际下一跳）、upstream 静态回程 .1/.2 与当前 Master 成功；回程经 app 网关 VIP .254，并由当前 Master 外口经外网 L2 直接送达 ext-pc .3，upstream .6 不必然出现在回程。',
+        '路径证据：ext-pc 用 ip route get 192.0.2.20 记录正向实际下一跳；当前 Master 外口用 display arp 与接口计数、ext-pc 抓包记录反向是否直达 .3；内网 S5700 用 display mac-address 记录 adm→app 的同网段出端口。',
         '故障 A：shutdown fw-a G0/0/0 后 fw-b 成为 Master，同网段对照仍通，跨网段失败；上游删除 .1、改用 .2 后跨网段恢复。',
         '故障 A 恢复：undo shutdown G0/0/0，等 30 秒抢占确认 fw-a Master；恢复上游 .1 后双向验证，记录恢复前的非对称窗口。',
         '故障 B：在 A 完全恢复后 shutdown fw-a G0/0/1，优先级 120→90、Track Down，fw-b 在 30 秒抢占延迟后成为 Master；同网段对照仍通，跨网段失败，手工改用 .2 后恢复。',
@@ -1072,7 +1083,7 @@ display ip routing-table 192.0.2.0`,
       faults: [
         '只看到 fw-b Master 就宣布外网业务恢复，不检查 upstream 回程仍指向 .1，跨网段实际失败。',
         '故障 A 内口仍 down 时去做故障 B 的 track，失败原因混杂，无法归因。',
-        '把同网段 adm→app ping 当作经过 VIP 的证据，忽略它只在 core-sw/内网 S5700 二层转发。',
+        '把同网段 adm→app ping 当作经过 VIP 的证据，忽略它由内网 S5700 二层直接转发、core-sw 不必然在路径上。',
         '在上游写入 192.0.2.0/24 via 192.0.2.254 且无可解析路径，静态路由不安装，外部方向仍断。',
         '把 ping 通 VIP 当作状态化旧会话保留的证据，或把 AR 旧 TCP 断开直接归因于“VRRP 未同步”。',
       ],
@@ -1083,7 +1094,7 @@ display ip routing-table 192.0.2.0`,
         '恢复后重复控制面、数据面、业务面证据，确认不是偶然恢复；状态化平台另测会话表。',
       ],
       status: 'guide-only',
-      statusNote: '2026-11-29 P1 定向修正；仍为 guide-only，尚未在 eNSP/EVE-NG 实机执行；状态化会话同步需另用合法镜像平台验证。',
+      statusNote: '2026-11-29 V0.4 P2 路径证据修正；仍为 guide-only，尚未在 eNSP/EVE-NG 实机执行；状态化会话同步需另用合法镜像平台验证。',
       sources: [
         { title: 'RFC 5798 Virtual Router Redundancy Protocol Version 3', url: 'https://www.rfc-editor.org/rfc/rfc5798', note: 'VRRP 状态机、优先级、抢占与虚拟 MAC。' },
         { title: 'RFC 826 An Ethernet Address Resolution Protocol', url: 'https://www.rfc-editor.org/rfc/rfc826', note: '虚拟网关的 ARP 行为基础。' },
@@ -1117,7 +1128,8 @@ display ip routing-table 192.0.2.0`,
     ],
     summary: [
       'VRRP vrid 10 用虚拟 IP 192.0.2.254 与虚拟 MAC 00-00-5E-00-01-0A 承担默认网关，Master 由优先级决定。',
-      '同网段 adm→app 在 core-sw/内网 S5700 二层转发，不经过 VIP，只能作对照；跨网段 ext→app 才覆盖当前 Master 与 VIP 回程。',
+      '同网段 adm→app 由内网 S5700 直接二层转发，core-sw 不必然在路径上，不经过 VIP，只能作对照；跨网段 ext→app 才覆盖当前 Master 与 VIP 回程。',
+      'ext-pc .3 与 fw-a .1、fw-b .2、upstream .6 同处 203.0.113.0/29 L2：回程可由当前 Master 外口直接到 .3，.6 不必然在回程；去程可能受 ICMP Redirect 影响，以源端实际下一跳为准。',
       '故障 A（内口 G0/0/0）与故障 B（外口 G0/0/1 track）必须分开，A 恢复并确认 fw-a Master 后才做 B。',
       '上游静态回程不会自动跟随 VRRP；故障时手工删 .1 用 .2，恢复时加回 .1，并检查正反路径。',
       'track 只反映本设备接口状态，不检测上游路由器转发故障；上游整机故障需要 BFD/探测或人工切换。',
@@ -1125,7 +1137,8 @@ display ip routing-table 192.0.2.0`,
       '判断切换效果要同时给出控制面、数据面与业务面证据，恢复后重复测量。',
     ],
     misconceptions: [
-      { wrong: 'adm-pc 能 ping 通 app-srv，说明已经经过 VIP 192.0.2.254。', right: '两者同属 192.0.2.0/24，包在 core-sw 与内网 S5700 二层转发，不经过网关；必须用 ext-pc 203.0.113.3 跨网段访问 app .20 才能覆盖 VIP。' },
+      { wrong: 'adm-pc 能 ping 通 app-srv，说明已经经过 VIP 192.0.2.254。', right: '两者同属 192.0.2.0/24，包由内网 S5700 在同一 VLAN 内二层直接转发，core-sw 不必然在路径上，也不经过网关；必须用 ext-pc 203.0.113.3 跨网段访问 app .20 才能覆盖 VIP。' },
+      { wrong: 'ext-pc 的默认网关是 203.0.113.6，所以去程和回程都一定经过 upstream .6。', right: 'ext-pc .3、fw-a .1、fw-b .2 与 upstream .6 同处 203.0.113.0/29 L2；去程首包交给 .6，但可能被 ICMP Redirect 改为直发当前 Master 外口；回程由当前 Master 外口可直接二层到 .3，.6 不必然在回程。以 ip route get、ARP 与抓包为准。' },
       { wrong: 'VRRP 切换成功，外网业务就一定恢复。', right: 'VRRP 只移动 VIP/MAC；上游静态回程仍可能指向故障设备的物理地址，必须手工切换并验证正反路径。' },
       { wrong: '开了 track 就能发现上游任何故障。', right: 'track 只跟踪本设备接口物理/协议状态；上游整机转发故障、路由黑洞需要 BFD/路由跟踪或外部探针。' },
       { wrong: 'AR 没有会话同步，所以切换后 TCP 一定断。', right: 'AR 是无状态转发，旧 TCP 可能靠重传继续；是否断开取决于端点、路径与策略，不能一概而论。' },
@@ -1715,12 +1728,14 @@ time dd if=/dev/zero of=/srv/vdi/test.img bs=1M count=64 oflag=direct`,
     title: '旁路观测：镜像、探针与业务路径不是同一条',
     question: '业务正常，为什么监控平台看不到流量？',
     level: 'L5',
-    minutes: 45,
+    minutes: 50,
     goals: [
-      '区分业务转发路径与镜像副本路径。',
-      '说明端口镜像的源、目的与方向配置。',
-      '定位镜像链路中导致观测缺失的断点。',
-      '判断旁路观测故障对业务转发的影响边界。',
+      '区分业务转发路径与镜像副本路径，说明镜像与采集器不参与业务转发。',
+      '按 sw-access G0/0/1 双向镜像到 G0/0/23 说明源接口、观察口与方向。',
+      '用源口、观察口与采集器逐段计数定位副本丢失，并区分业务丢包与副本丢包。',
+      '说明单向/双向镜像、端口容量与五元组过滤对可见性的影响。',
+      '说明 TLS 加密下只能看到元数据与握手信息，不声称抓取明文。',
+      '用正常、故障、恢复三组证据证明业务仍通而观测缺失或恢复。',
     ],
     prerequisites: ['l2-vlan-trunk', 'l3-static-return'],
     topicIds: ['observability', 'port-mirroring', 'siem', 'switching'],
@@ -1729,62 +1744,62 @@ time dd if=/dev/zero of=/srv/vdi/test.img bs=1M count=64 oflag=direct`,
       {
         id: 'obs-step-path',
         title: '业务路径与观测路径分开',
-        plainText: '用户访问应用的流量沿交换机、防火墙到服务器，这是业务路径。镜像口把副本送到采集器，这是另一条路径。',
-        professionalText: '业务转发由转发表决定，镜像副本由镜像配置决定。两条路径独立，业务通不代表副本一定到达采集器。',
-        focusNodeIds: ['user-pc', 'sw-access', 'fw', 'app'],
-        focusEdgeIds: ['obs-user-sw', 'obs-sw-fw', 'obs-fw-app'],
-        evidenceText: '在交换机上分别查看业务接口流量与镜像口流量，确认两者是否同时存在。',
-        directionHints: ['先看业务路径', '再看副本路径'],
+        plainText: 'user-pc 192.0.2.10/24 以 192.0.2.1 为网关，经 sw-access G0/0/1 进入 VLAN10，再走上联到 fw 的 Trust 口 192.0.2.1/24，跨越到 DMZ 198.51.100.0/24，最后到达 app 198.51.100.10/24（网关 198.51.100.1）。这是业务路径。sw-access 在 G0/0/1 复制报文，从观察口 G0/0/23 送到 mirror 203.0.113.10，再到 collector 203.0.113.20 与 siem 203.0.113.30。这是旁路观测路径，mirror 与 collector 都不在业务转发路径上。',
+        professionalText: '业务转发由 VLAN、MAC 表与路由决定：user-pc 到 sw-access 是二层，sw-access 到 fw 是跨网段，fw 到 app 在 DMZ 内完成转发。镜像由 observe-port 与 port-mirroring 决定：源口 G0/0/1 的报文被复制到 G0/0/23，副本不参与转发，也不改变原报文。业务路径与观测路径可以同时正常，也可以业务正常而观测完全缺失；判断可见性必须分别取证。',
+        focusNodeIds: ['user-pc', 'sw-access', 'fw', 'app', 'mirror', 'collector', 'siem'],
+        focusEdgeIds: ['obs-user-sw', 'obs-sw-fw', 'obs-fw-app', 'obs-sw-mirror', 'obs-mirror-col', 'obs-col-siem'],
+        evidenceText: '业务侧从 user-pc 用 curl 访问 198.51.100.10 并 ping；观测侧在 sw-access 执行 display interface G0/0/1 与 display interface G0/0/23 对比计数，在 collector 上 tcpdump 过滤 192.0.2.10 与 198.51.100.10。先确认业务通，再确认副本到。',
+        directionHints: ['先看业务转发路径', '再看镜像旁路路径', '最后分别确认业务与副本'],
       },
       {
         id: 'obs-step-mirror',
-        title: '镜像的源与目的',
-        plainText: '端口镜像把一个或多个源接口的报文复制到观察口。源口选错、方向选错，采集器就看不到想要的流量。',
-        professionalText: '镜像配置包含源接口、观察接口与方向。入方向、出方向或双向的选择决定了副本包含哪些报文。',
+        title: '镜像源、观察口与方向',
+        plainText: '镜像源是承载业务的 G0/0/1，目的是观察口 G0/0/23；本实验用 both，让 user 发出的请求（源口入方向）和返回 user 的响应（源口出方向）都被复制。mirror 与 collector 只接收副本，不在 user-pc 到 app 的转发路径上。',
+        professionalText: 'observe-port 1 interface GigabitEthernet0/0/23 指定观察口；interface GigabitEthernet0/0/1 下 port-mirroring to observe-port 1 both 指定源口与双向。入方向复制进入源口的帧，出方向复制离开源口的帧，both 是两者之和。观察口只输出副本，不能同时承载业务；把业务口误配成观察口会影响转发，把空闲口当源口则没有副本。不同 VRP 版本关键字可能不同，以设备镜像支持为准。',
         focusNodeIds: ['sw-access', 'mirror'],
-        focusEdgeIds: ['obs-sw-mirror'],
-        evidenceText: '确认源接口是否为承载业务的那个口，方向是否覆盖请求与响应。',
-        directionHints: ['核对源接口', '核对镜像方向'],
+        focusEdgeIds: ['obs-user-sw', 'obs-sw-mirror'],
+        evidenceText: 'display observe-port 1 与 display port-mirroring 核对源口、观察口与方向；display interface G0/0/23 确认副本计数增长，业务口 G0/0/1 计数同时正常增长。',
+        directionHints: ['核对源接口', '核对观察接口', '核对 both 方向'],
       },
       {
         id: 'obs-step-collector',
-        title: '采集器与 SIEM',
-        plainText: '采集器接收镜像流量并解析，SIEM 再汇聚告警与日志。采集器网卡、过滤规则或存储空间都可能让流量“到了却没记录”。',
-        professionalText: '采集器需要正确网卡、混杂模式与足够缓冲。SIEM 侧还依赖日志采集通道与索引状态。',
+        title: '采集器、SIEM 与盲点',
+        plainText: 'mirror 在 203.0.113.10 接收 G0/0/23 送来的副本，collector 203.0.113.20 做抓包、过滤、归并与存储，siem 203.0.113.30 汇聚日志与事件。盲点可能在观察口或链路容量不足、collector 网卡或缓冲丢包、过滤规则过窄、磁盘写满、SIEM 入库延迟或索引失败。',
+        professionalText: '镜像副本是二层帧的复制，mirror 的抓包网卡需要混杂模式；collector 可用 tcpdump 落 pcap，也可用流导出（RFC 7011）与 syslog（RFC 5424）补充。抓包看到的是副本视角，不等于业务设备本地统计；collector 与 SIEM 的时间要同步，否则同一条会话无法对齐。任何一段都可能让流量到了却没有记录。',
         focusNodeIds: ['mirror', 'collector', 'siem'],
         focusEdgeIds: ['obs-mirror-col', 'obs-col-siem'],
-        evidenceText: '在采集器上确认网卡收包计数增长，在 SIEM 上确认对应索引有数据写入。',
-        directionHints: ['先看采集器收包', '再看 SIEM 入库'],
+        evidenceText: '在 collector 上执行 ip -s link show 与 tcpdump -nn -c 50，确认收包与抓包计数；在 SIEM 上确认对应索引或事件有新增。',
+        directionHints: ['先看采集器收包', '再看抓包文件', '最后看 SIEM 入库'],
       },
       {
         id: 'obs-step-direction',
-        title: '单向与双向观测',
-        plainText: '只镜像入方向时，采集器只能看到请求，看不到响应。分析会话完整性时需要双向副本。',
-        professionalText: '单向镜像适合观察请求特征，双向镜像才能还原完整会话。方向配置错误会造成“有请求无响应”的假象。',
+        title: '单向/双向与五元组',
+        plainText: 'both 能看到请求与响应；只做 inbound 时，采集器通常只看到 user 发往 app 的请求，看不到 app 返回 user 的响应。五元组过滤要写清源/目的地址、协议与端口；本实验可用 host 192.0.2.10 and host 198.51.100.10 加 tcp port 80/443 或 icmp，过滤条件写错会把业务流量自己滤掉。',
+        professionalText: '方向是相对源接口定义的：inbound 复制进入 G0/0/1 的帧，outbound 复制离开 G0/0/1 的帧，both 覆盖两个方向。用户请求进入源口、响应离开源口，所以只配 inbound 会缺少响应侧。五元组是源 IP、目的 IP、协议、源端口、目的端口；BPF 过滤与设备 ACL 语法不同。NAT 会改写五元组，本实验不做 NAT；策略或过滤变更后要用新连接，不拿旧会话当证据。',
         focusNodeIds: ['sw-access', 'mirror', 'collector'],
         focusEdgeIds: ['obs-sw-mirror', 'obs-mirror-col'],
-        evidenceText: '对比采集器中的请求与响应数量，确认方向是否覆盖双向。',
-        directionHints: ['先数请求', '再数响应'],
+        evidenceText: '同一分钟内发起新的 curl 请求，分别用 both 与 inbound 抓包，对比请求与响应数量以及 TCP SYN/ACK 标志。',
+        directionHints: ['先数请求', '再数响应', '最后核对五元组过滤'],
       },
       {
         id: 'obs-step-loss',
-        title: '丢包位置',
-        plainText: '镜像流量可能在源口、观察口、采集器网卡或采集器缓冲处丢失。逐段计数才能定位。',
-        professionalText: '交换机镜像口可能因拥塞丢弃副本，采集器可能因缓冲不足丢包。业务流量不受影响时，丢包只发生在副本路径。',
+        title: '端口容量与丢副本',
+        plainText: '镜像副本会占用观察口带宽。G0/0/1 双向合计流量超过 G0/0/23 或 collector 网卡能力时，交换机或主机先丢副本，业务报文仍按原路径转发。采集器缓冲、磁盘与过滤也会造成源口有、采集器少的数量差。',
+        professionalText: '镜像没有对业务的背压：源口照常转发，副本在观察口出队列拥塞时被丢弃；collector 的 ring buffer、snaplen、磁盘写入与 BPF 也会丢。逐段比对 G0/0/1 收发计数、G0/0/23 发送计数、collector 网卡收包与 pcap 包数，第一处不匹配就是丢副本位置。业务丢包要看业务接口与端点，不与副本丢包混为一谈。',
         focusNodeIds: ['sw-access', 'mirror', 'collector'],
         focusEdgeIds: ['obs-sw-mirror', 'obs-mirror-col'],
-        evidenceText: '对比源口计数、观察口计数与采集器收包计数，找出第一处数量不匹配。',
-        directionHints: ['从源口开始计数', '逐段对比'],
+        evidenceText: '在 sw-access 上对比 G0/0/1 与 G0/0/23 的计数，在 collector 上对比 ip -s link 与 tcpdump 统计；必要时在观察口方向造成过载，确认业务仍通而副本减少。',
+        directionHints: ['从源口开始计数', '再看观察口', '最后看采集器'],
       },
       {
         id: 'obs-step-boundary',
-        title: '旁路不影响转发',
-        plainText: '镜像口 Down 或采集器故障时，业务转发通常不受影响。这正是旁路观测的优点，也是它容易被忽略的原因。',
-        professionalText: '端口镜像属于复制转发，不进入业务转发决策。观测链路故障只影响可见性，不影响业务连通性。',
+        title: 'TLS 可见性边界与故障恢复',
+        plainText: 'HTTPS 下镜像只能看到 IP、端口、TLS 握手包的大小与时序等元数据；应用数据是密文，没有会话密钥或端点侧解密能力就看不到明文。正常时业务与副本都在；故障可改错源口、只留 inbound 或 shutdown 观察口，业务仍通而观测缺失；恢复配置后业务与副本同时回来。',
+        professionalText: 'TLS 记录层加密应用数据；TLS 1.3 还把大部分握手证书加密，通常只能看到连接元数据与流量特征，不能据此还原明文。镜像不是解密，抓包文件里 443 端口的内容仍是密文。故障判断要用业务正例作对照：业务请求成功、源口计数正常，而观察口无副本或 collector 无记录，说明问题在观测链路而不是业务转发。恢复后重复同一组证据，避免把缓存或旧 pcap 当作恢复。',
         focusNodeIds: ['sw-access', 'mirror', 'collector', 'siem'],
         focusEdgeIds: ['obs-sw-mirror', 'obs-mirror-col', 'obs-col-siem'],
-        evidenceText: '断开观察口后确认业务仍然连通，同时观测数据停止。',
-        directionHints: ['先确认业务未受影响', '再确认观测已中断'],
+        evidenceText: '业务侧每次新建 curl 连接并确认成功；观测侧对比源口、观察口与采集器计数，用 tcpdump -nn -v 查看 443 握手与包长，确认应用数据为密文；故障后业务仍通但副本消失，恢复配置后副本回来。',
+        directionHints: ['先确认业务正例', '再看观测缺失', '最后恢复并复测'],
       },
     ],
     why: [
@@ -1792,7 +1807,7 @@ time dd if=/dev/zero of=/srv/vdi/test.img bs=1M count=64 oflag=direct`,
         heading: '业务通不等于看得见',
         paragraphs: [
           '业务转发和镜像复制是两条独立路径。镜像配置错误、观察口故障或采集器过滤都会让监控平台看不到流量。',
-          '这也是旁路观测的典型盲区：它不参与转发，所以出问题时业务毫无感知。',
+          '旁路观测不参与转发，业务正常时它也可能完全缺失；这正是它容易被忽略的原因。',
         ],
         bullets: ['业务路径独立', '镜像路径独立', '观测故障不影响业务'],
       },
@@ -1800,7 +1815,14 @@ time dd if=/dev/zero of=/srv/vdi/test.img bs=1M count=64 oflag=direct`,
         heading: '为什么要逐段计数',
         paragraphs: [
           '只看采集器有没有数据，无法判断副本是在交换机侧就没产生，还是中途丢了。',
-          '对比源口、观察口与采集器收包计数，可以把问题锁定在具体一段。',
+          '对比源口、观察口与采集器收包计数，可以把问题锁定在具体一段，再用五元组过滤确认看到的是不是目标业务。',
+        ],
+      },
+      {
+        heading: '镜像看到的是密文',
+        paragraphs: [
+          '端口镜像复制的是链路报文，HTTPS 的应用数据仍按 TLS 加密。仅凭镜像和抓包不能得到登录密码、表单内容或业务明文。',
+          '可见范围通常限于 IP、端口、握手元数据、包长与时序；需要明文时必须依靠端点侧可观测能力或合法密钥，而不是声称镜像能解密。',
         ],
       },
     ],
@@ -1809,7 +1831,7 @@ time dd if=/dev/zero of=/srv/vdi/test.img bs=1M count=64 oflag=direct`,
         heading: '端口镜像的基本模型',
         paragraphs: [
           '镜像把指定源接口的报文复制到观察接口，源接口与观察接口可以在同一台设备上。',
-          '镜像方向决定复制入方向、出方向还是双向报文。',
+          '镜像方向决定复制入方向、出方向还是双向报文；观察口只输出副本，不承担业务转发。',
         ],
         bullets: ['源接口', '观察接口', '镜像方向'],
       },
@@ -1817,135 +1839,277 @@ time dd if=/dev/zero of=/srv/vdi/test.img bs=1M count=64 oflag=direct`,
         heading: '采集与汇总',
         paragraphs: [
           '采集器接收副本并进行解析、过滤与存储，SIEM 汇聚多源日志做关联分析。',
-          '采集器网卡、缓冲与磁盘空间都会影响最终可见性。',
+          '采集器网卡、缓冲与磁盘空间都会影响最终可见性；时间同步是会话关联的前提。',
         ],
       },
       {
-        heading: '旁路边界',
+        heading: '旁路与串联的边界',
         paragraphs: [
           '端口镜像不进入业务转发决策，观察口故障不会阻断业务。',
-          '串联探针则不同，它位于业务路径上，故障可能直接影响转发。',
+          '串联探针位于业务路径上，故障可能直接影响转发；两者不能用同一种故障预期判断。',
         ],
-        bullets: ['旁路只复制', '串联在路径上', '两者故障影响不同'],
+        bullets: ['旁路只复制', '串联在路径上', '故障影响不同'],
+      },
+      {
+        heading: 'TLS 下的可见性',
+        paragraphs: [
+          'TLS 保护应用数据，镜像只能得到加密后的记录层字节。握手阶段的部分元数据可见，但不足以还原业务内容。',
+          '把加密流量当成明文分析，会得出错误的“没有攻击”或“没有业务”结论。',
+        ],
       },
     ],
     proTheory: [
       {
         heading: '镜像口拥塞与丢副本',
         paragraphs: [
-          '观察口带宽小于源口总流量时，副本会在交换机侧被丢弃。',
-          '业务流量仍然正常，但采集器看到的数量少于实际。',
+          '观察口带宽小于源口双向总流量时，副本会在交换机侧被丢弃；镜像没有对业务的背压。',
+          '业务流量仍然正常，但采集器看到的数量少于实际；需要按源口、观察口、采集器逐段计数确认丢在哪里。',
+        ],
+      },
+      {
+        heading: '抓包、流导出与日志的差别',
+        paragraphs: [
+          '报文抓取保留完整帧，适合协议细节；流导出（如 RFC 7011）只保留流统计；syslog（RFC 5424）记录事件与日志。',
+          '三者互补但不能互相替代；只看其中一种，容易把“没有日志”误判为“没有流量”。',
         ],
       },
       {
         heading: '采集器的混杂模式与过滤',
         paragraphs: [
           '采集器网卡需要接收非本机目的的报文，通常要求混杂模式。',
-          '过滤规则过窄会把需要的流量提前丢弃，表现为“收到了但没记录”。',
+          '过滤规则过窄会把需要的流量提前丢弃，表现为收到了但没记录；过滤表达式要用目标业务五元组核对。',
         ],
       },
       {
-        heading: '日志关联与时间同步',
+        heading: '时间同步与证据对齐',
         paragraphs: [
           '采集器与 SIEM 的时间必须同步，否则同一条会话在两侧的时间戳无法对齐。',
-          '统一时间源与统一会话标识是关联分析的前提。',
+          '统一时间源与统一会话标识是关联分析的前提；恢复后要重新取一组同时间窗的证据。',
         ],
       },
     ],
     lab: {
       platform: 'eNSP',
-      devices: ['S5700 交换机 1 台作为接入与镜像设备', 'AR 路由器 1 台模拟边界与 ACL', 'Linux 采集主机 1 台运行抓包工具', 'PC 1 台作为业务终端'],
-      versions: '以合法取得且受支持的镜像版本为准',
+      devices: [
+        'S5700 交换机 1 台：sw-access，G0/0/1 接 user-pc，G0/0/2 上联 fw，G0/0/23 作观察口',
+        'PC 1 台：user-pc 192.0.2.10/24，网关 192.0.2.1',
+        'Server 1 台：app 198.51.100.10/24，网关 198.51.100.1，提供 HTTP/HTTPS 或 ICMP 测试',
+        'Linux 观测主机 1 至 2 台：mirror 203.0.113.10 与 collector 203.0.113.20 可用两块网卡、两个网络命名空间或两台主机表示；抓包口接 sw-access G0/0/23',
+        '可选防火墙/三层设备 1 台：fw，Trust 192.0.2.1/24、DMZ 198.51.100.1/24；无合法防火墙镜像时用支持静态路由的路由器完成跨网段转发，不把它当作安全策略实验',
+      ],
+      versions: 'eNSP S5700 以合法取得且受支持的镜像版本为准，镜像关键字以实际 VRP 为准',
       requirements: [
-        '交换机需支持端口镜像，配置关键字 observe-port 与 port-mirroring 以实际设备版本为准。',
-        '采集主机在隔离网络内运行抓包工具，只抓取合成实验流量。',
-        '若设备不支持端口镜像，改用 EVE-NG 中支持镜像的交换机镜像，或只做静态配置判读。',
-        '本课拓扑用于机制示意；实验地址以本实验列表为准，二者不要求逐节点相同。',
+        '业务地址：user-pc 192.0.2.10/24、网关 192.0.2.1；sw-access 管理地址 192.0.2.2/24；fw 的 Trust 口 192.0.2.1/24、DMZ 口 198.51.100.1/24；app 198.51.100.10/24、网关 198.51.100.1。',
+        '观测地址：mirror 203.0.113.10/24、collector 203.0.113.20/24、siem 203.0.113.30/24，位于隔离观测段。',
+        '端口：sw-access G0/0/1 接 user-pc 并作为镜像源；G0/0/2 上联 fw；G0/0/23 作观察口并接 mirror 的抓包口。',
+        '业务路径：user-pc → sw-access → fw → app；观测路径：G0/0/1 副本 → G0/0/23 → mirror → collector → siem。mirror 与 collector 不接在 user-pc 到 app 的转发路径上。',
+        '镜像配置以本实验 S5700 版本为准：observe-port 1 interface GigabitEthernet0/0/23，interface GigabitEthernet0/0/1 下 port-mirroring to observe-port 1 both；若版本关键字不同，按设备实际语法替换。',
+        'Linux 观测主机在隔离网络内只抓合成实验流量；collector 抓包网卡使用混杂模式，磁盘与缓冲足以容纳实验时长。',
+        '可选防火墙只负责 Trust 到 DMZ 的跨网段转发；允许实验用 HTTP/HTTPS 或 ICMP，不给真实网络配置。',
+        '不声称镜像捕获全量流量：观察口过载、采集器缓冲与过滤都会丢副本；也不声称镜像能解密 TLS。',
+        '所有地址为合成实验地址；本课为 guide-only，命令与回显以合法镜像版本和实际平台为准。',
       ],
       addressing: [
-        '业务侧 192.0.2.0/24，终端使用 192.0.2.50，服务器使用 192.0.2.80。',
-        '观测侧 198.51.100.0/24，采集器使用 198.51.100.60。',
-        '管理侧 203.0.113.0/24，管理终端使用 203.0.113.70。',
+        'user-pc · 192.0.2.10/24 · GW 192.0.2.1 · sw-access G0/0/1',
+        'sw-access · Vlanif10 192.0.2.2/24 · 管理地址；G0/0/1 接 user-pc，G0/0/2 上联 fw，G0/0/23 观察口',
+        'fw · Trust 192.0.2.1/24 · DMZ 198.51.100.1/24 · 业务跨网段转发',
+        'app · 198.51.100.10/24 · GW 198.51.100.1 · DMZ 业务服务器',
+        'mirror · 203.0.113.10/24 · 接收 G0/0/23 镜像副本的观测接入',
+        'collector · 203.0.113.20/24 · 抓包、过滤、归并与存储',
+        'siem · 203.0.113.30/24 · 日志与事件关联',
+        '业务五元组 · 192.0.2.10 ↔ 198.51.100.10 · TCP 80/443 或 ICMP',
+        '镜像副本 · sw-access G0/0/1 both → G0/0/23 → mirror → collector → siem',
       ],
       tasks: [
         {
-          title: '配置端口镜像',
+          title: '建立业务与观测基线',
           steps: [
-            '在交换机上指定观察口。',
-            '把业务接入口设为镜像源。',
-            '选择双向镜像。',
-            '在采集器上确认收到副本。',
+            '按地址表配置 user-pc、sw-access、fw、app，确认 user-pc 能访问 app 的 HTTP/HTTPS 或 ping 通 198.51.100.10。',
+            '配置观测段的 mirror 203.0.113.10、collector 203.0.113.20、siem 203.0.113.30，确认抓包口与 G0/0/23 物理连通。',
+            '在 sw-access 上 display interface G0/0/1 与 G0/0/23，记录业务口计数；此时未配置镜像，观察口应没有业务副本。',
+            '在 collector 上启动 tcpdump 过滤 192.0.2.10 与 198.51.100.10，确认基线抓不到业务副本，业务仍然正常。',
           ],
-          observe: '对比业务接口与观察口的流量计数，确认副本已经产生。',
+          observe: '先证明业务正例成立、观测尚未建立；这样后续看到副本才不是把业务流量误当成镜像。',
         },
         {
-          title: '验证采集与入库',
+          title: '配置 G0/0/1 到 G0/0/23 的双向镜像',
           steps: [
-            '在采集器上启动抓包并过滤业务地址。',
-            '从终端发起一次业务访问。',
-            '确认抓包文件包含请求与响应。',
-            '在 SIEM 侧确认对应日志已入库。',
+            '在 sw-access 执行 observe-port 1 interface GigabitEthernet0/0/23 指定观察口。',
+            '在 interface GigabitEthernet0/0/1 下执行 port-mirroring to observe-port 1 both。',
+            '在 collector 上启动 tcpdump -i eth1 -nn -c 100 host 192.0.2.10 and host 198.51.100.10。',
+            '从 user-pc 新建一次 curl 访问 198.51.100.10，确认抓包同时出现请求与响应。',
+            '在 sw-access 上 display interface G0/0/23，确认观察口发送计数增长；display observe-port 1 核对配置。',
           ],
-          observe: '确认采集器收包与 SIEM 入库两个环节都有数据。',
+          observe: '双向镜像下请求与响应都出现，业务始终正常；mirror 与 collector 不参与该业务转发。',
         },
         {
-          title: '制造观测断点',
+          title: '单向/双向与五元组过滤对比',
           steps: [
-            '把镜像方向改为仅入方向。',
-            '再次发起业务访问。',
-            '对比请求与响应数量。',
-            '恢复双向镜像并确认完整。',
+            '在 collector 上分别用 both 与 inbound 两种配置重复抓包，每次从 user-pc 发起新的 curl 请求。',
+            '用 tcpdump -nn -v 对比 TCP SYN、SYN-ACK 与后续数据包，确认仅 inbound 时缺少响应侧。',
+            '把 BPF 过滤改为 host 192.0.2.10 and tcp port 80（或实际测试端口），确认只留下目标业务。',
+            '恢复 both 并保留正确五元组过滤，确认请求与响应都完整。',
           ],
-          observe: '确认单向镜像下只看到请求，业务本身仍然正常。',
+          observe: '方向决定副本覆盖请求还是响应，五元组决定副本里留下哪条业务；两者都错会同时造成缺失与误判。',
+        },
+        {
+          title: '故障：错源口、仅 inbound、关闭观察口',
+          steps: [
+            '在 G0/0/1 下 undo port-mirroring to observe-port 1 both，改到空闲的 GigabitEthernet0/0/22 上执行 port-mirroring to observe-port 1 both，模拟源口选错。',
+            '从 user-pc 新建访问，确认业务仍然成功，而 collector 抓不到该业务副本。',
+            '恢复 G0/0/1 的 both，再改为仅 inbound 或仅 outbound，确认业务仍通但抓包缺少一侧。',
+            '执行 interface GigabitEthernet0/0/23 与 shutdown，确认业务仍通、观察口副本停止；版本不支持 shutdown 观察口时改用 undo observe-port 1，并记录实际行为。',
+            '可选：让 collector 的 BPF 过滤过窄或写入慢盘，确认网卡计数增长但 pcap 记录减少。',
+          ],
+          observe: '所有故障都保持业务正例；观测缺失来自镜像源、方向或观察口，而不是业务转发路径。',
+        },
+        {
+          title: '恢复、TLS 边界与证据闭环',
+          steps: [
+            '恢复 G0/0/1 的 port-mirroring to observe-port 1 both，undo shutdown G0/0/23，确认观察口计数与 collector 抓包重新出现。',
+            '从 user-pc 新建 curl 访问 HTTP 与 HTTPS，确认业务成功；在 HTTPS 抓包里核对只看到 IP、端口、握手与包长，应用数据为密文。',
+            '在 collector 上对比 ip -s link 与 pcap 包数，在 sw-access 上对比 G0/0/1 与 G0/0/23 计数，记录第一处数量差。',
+            '在 SIEM 上确认对应时间窗有事件或索引写入；没有时说明是采集器到 SIEM 段的问题，不归因业务。',
+            '把正常、三种故障与恢复写成同一组证据，确认业务始终可用而观测按配置出现或消失。',
+          ],
+          observe: '恢复要看业务与副本两条路径同时回来；TLS 只能证明元数据可见，不能把密文写成明文结论。',
         },
       ],
       commands: [
         {
-          title: '交换机端口镜像配置',
+          title: 'sw-access 完整镜像配置：G0/0/1 both → G0/0/23（S5700/VRP）',
           language: 'text',
-          code: `observe-port 1 interface GigabitEthernet0/0/24
+          code: `system-view
+sysname SW-ACCESS
+vlan 10
+ quit
+interface Vlanif10
+ ip address 192.0.2.2 255.255.255.0
+ quit
 interface GigabitEthernet0/0/1
- port-mirroring to observe-port 1 both`,
+ port link-type access
+ port default vlan 10
+ quit
+interface GigabitEthernet0/0/2
+ port link-type access
+ port default vlan 10
+ quit
+observe-port 1 interface GigabitEthernet0/0/23
+interface GigabitEthernet0/0/1
+ port-mirroring to observe-port 1 both
+ quit
+display observe-port 1
+display port-mirroring
+display interface GigabitEthernet0/0/1
+display interface GigabitEthernet0/0/23`,
         },
         {
-          title: '采集器抓包',
+          title: '镜像故障与恢复：错源口、仅 inbound、关闭观察口（S5700/VRP）',
+          language: 'text',
+          code: `system-view
+interface GigabitEthernet0/0/1
+ undo port-mirroring to observe-port 1 both
+ quit
+interface GigabitEthernet0/0/22
+ port-mirroring to observe-port 1 both
+ quit
+display port-mirroring
+
+system-view
+interface GigabitEthernet0/0/22
+ undo port-mirroring to observe-port 1 both
+ quit
+interface GigabitEthernet0/0/1
+ port-mirroring to observe-port 1 inbound
+ quit
+display port-mirroring
+
+system-view
+interface GigabitEthernet0/0/23
+ shutdown
+ quit
+display interface GigabitEthernet0/0/23
+
+system-view
+interface GigabitEthernet0/0/23
+ undo shutdown
+ quit
+interface GigabitEthernet0/0/1
+ undo port-mirroring to observe-port 1 inbound
+ port-mirroring to observe-port 1 both
+ quit
+display observe-port 1
+display port-mirroring`,
+        },
+        {
+          title: 'Linux 观测主机：抓包口、混杂模式与业务过滤（bash）',
           language: 'bash',
-          code: `ip link set eth1 promisc on
-tcpdump -i eth1 -nn -c 50 host 192.0.2.50`,
+          code: `sudo ip addr add 203.0.113.20/24 dev eth1
+sudo ip link set eth1 up
+sudo ip link set eth1 promisc on
+ip -s link show eth1
+sudo tcpdump -i eth1 -nn -e -c 100 'host 192.0.2.10 and host 198.51.100.10'
+sudo tcpdump -i eth1 -nn -w /tmp/obs-business.pcap 'host 192.0.2.10 or host 198.51.100.10'
+sudo tcpdump -i eth1 -nn -v 'host 192.0.2.10 and host 198.51.100.10 and tcp port 443'`,
         },
         {
-          title: '计数对比',
+          title: '业务测试服务与新连接请求（bash，占位地址）',
+          language: 'bash',
+          code: `sudo python3 -m http.server 80 --bind 198.51.100.10
+curl -v --max-time 5 http://198.51.100.10/
+curl -vk --max-time 5 https://198.51.100.10/
+ping -c 4 198.51.100.10
+openssl req -x509 -newkey rsa:2048 -nodes -keyout /tmp/obs-web.key -out /tmp/obs-web.crt -days 1 -subj "/CN=198.51.100.10"
+sudo openssl s_server -accept 198.51.100.10:443 -cert /tmp/obs-web.crt -key /tmp/obs-web.key -www`,
+        },
+        {
+          title: '逐段计数与 TLS 可见性核对（bash）',
           language: 'bash',
           code: `ip -s link show eth1
-ss -s`,
+sudo tcpdump -i eth1 -nn -c 20 -w /tmp/obs-tls.pcap 'host 192.0.2.10 and host 198.51.100.10 and tcp port 443'
+tcpdump -nn -r /tmp/obs-tls.pcap -c 20
+tcpdump -nn -r /tmp/obs-tls.pcap -A -c 5`,
         },
       ],
       verification: [
-        '业务终端可以正常访问服务器，业务转发未受镜像配置影响。',
-        '观察口出现与业务接口方向一致的副本流量。',
-        '采集器抓包文件同时包含请求与响应。',
-        '断开观察口后业务仍连通，但采集器不再收到副本。',
+        '业务正例：user-pc 访问 app 的 HTTP/HTTPS 与 ICMP 成功，配置镜像前后都成功。',
+        '镜像正例：G0/0/23 观察口出现 G0/0/1 的双向副本，collector 抓包同时包含请求与响应。',
+        '五元组正例：过滤 192.0.2.10 与 198.51.100.10 后只保留目标业务；过滤错误时抓包为空但观察口计数仍增长。',
+        '故障一：源口改为空闲 G0/0/22 后业务仍通，collector 抓不到业务副本。',
+        '故障二：仅 inbound 或仅 outbound 时业务仍通，但抓包缺少响应或请求一侧。',
+        '故障三：shutdown G0/0/23 或移除 observe-port 后业务仍通，观察口副本与采集记录停止。',
+        '恢复：源口与 both 恢复、观察口 undo shutdown 后，业务与双向副本同时回来；用新连接复测。',
+        'TLS：HTTPS 抓包可见 IP、端口、握手与包长，应用数据仍是密文；不声称解密或看到明文。',
+        '逐段计数：源口、观察口、collector 收包与 pcap 包数能定位第一处数量差，业务丢包与副本丢包分开记录。',
+        '本课为 guide-only，未在指定平台实机执行；命令、关键字与计数回显以合法镜像版本为准。',
       ],
       expected: [
-        '镜像方向设为仅入方向时，采集器只看到请求。',
-        '观察口带宽不足时，采集器收到数量少于业务实际。',
-        '采集器过滤规则过窄时，抓包文件为空但网卡计数增长。',
+        '正常时业务通、双向副本完整；mirror 与 collector 不在转发路径上。',
+        '仅 inbound 时只看到请求侧，响应侧缺失，业务仍正常。',
+        '源口选错或观察口关闭时，业务仍然可用而观测完全缺失。',
+        '观察口或 collector 过载时，采集到的副本少于业务实际，业务本身不受影响。',
+        'TLS 抓包只能看到元数据与密文，不能据此还原应用层内容。',
+        '采集器过滤过窄时，网卡计数增长但 pcap 与 SIEM 记录为空。',
       ],
       faults: [
-        '关闭观察口，观察业务是否中断以及观测是否停止。',
-        '把镜像源改成错误接口，观察采集器是否还能看到业务流量。',
+        '把镜像源从 G0/0/1 改到空闲 G0/0/22，观察采集器是否还能看到业务流量，同时确认业务仍通。',
+        '把 both 改为仅 inbound 或仅 outbound，观察请求与响应数量差异，同时确认业务仍通。',
+        'shutdown 观察口 G0/0/23 或移除 observe-port 1，观察业务是否中断以及观测是否停止。',
+        '把 collector 的 BPF 过滤写窄或写错，观察网卡计数与 pcap 记录的差异。',
       ],
       recovery: [
-        '恢复正确源接口与双向镜像后，确认请求与响应都出现在抓包中。',
-        '恢复观察口后，确认观测数据重新产生且业务保持连通。',
+        '恢复 G0/0/1 的 port-mirroring to observe-port 1 both，确认观察口与 collector 重新收到双向副本。',
+        'undo shutdown G0/0/23 并重新确认 observe-port 1 绑定，业务保持连通、观测恢复。',
+        '恢复正确五元组过滤，用新 curl 或 ping 请求复测，确认请求与响应都出现。',
+        '恢复后重复业务正例、观测正例与 TLS 边界检查，确认不是旧 pcap 或缓存造成的假恢复。',
       ],
       status: 'guide-only',
-      statusNote: '依据公开标准与厂商文档编写，尚未在指定平台实机执行。',
+      statusNote: '2026-11-29 V0.5 升级；依据公开标准与厂商文档编写，尚未在指定平台实机执行；不声称全量捕获或解密 TLS。',
       sources: [
-        { title: 'RFC 7011 Specification of the IP Flow Information Export Protocol', url: 'https://www.rfc-editor.org/rfc/rfc7011' },
-        { title: 'RFC 5424 The Syslog Protocol', url: 'https://www.rfc-editor.org/rfc/rfc5424' },
-        { title: 'NIST SP 800-92 Guide to Computer Security Log Management', url: 'https://csrc.nist.gov/publications/detail/sp/800-92/final' },
-        { title: '华为企业技术支持', url: 'https://info.support.huawei.com/' },
+        { title: 'RFC 7011 Specification of the IP Flow Information Export Protocol', url: 'https://www.rfc-editor.org/rfc/rfc7011', note: '流观测与导出模型。' },
+        { title: 'RFC 5424 The Syslog Protocol', url: 'https://www.rfc-editor.org/rfc/rfc5424', note: '日志采集与传输格式。' },
+        { title: 'NIST SP 800-92 Guide to Computer Security Log Management', url: 'https://csrc.nist.gov/publications/detail/sp/800-92/final', note: '日志管理与关联实践。' },
+        { title: '华为企业技术支持', url: 'https://info.support.huawei.com/', note: '交换机端口镜像配置入口。' },
       ],
     },
     challenges: [
@@ -1953,34 +2117,40 @@ ss -s`,
         id: 'obs-choice-down',
         kind: 'choice',
         reviewStepIds: ['obs-step-boundary'],
-        prompt: '镜像观察口 Down 时，业务转发通常会怎样？',
-        hint: '端口镜像是否参与转发决策？',
+        prompt: '业务访问一直正常，但 sw-access 的观察口 G0/0/23 被 shutdown 后监控平台不再有新数据。按本课证据应怎样判断？',
+        hint: '端口镜像与采集器是否参与业务转发决策？',
         options: [
-          { id: 'a', label: '业务随之中断', explanation: '端口镜像只复制报文，不进入业务转发决策。' },
-          { id: 'b', label: '业务正常，观测中断', correct: true, explanation: '旁路观测故障只影响可见性，不影响业务连通性。' },
-          { id: 'c', label: '业务变慢但不断', explanation: '观察口故障不会改变业务转发路径。' },
+          { id: 'a', label: '业务随之中断，先恢复观察口再查业务', explanation: '端口镜像只复制报文，不进入业务转发决策；观察口故障不会改变业务路径。' },
+          { id: 'b', label: '业务正常，观测中断；问题在镜像或采集链路，不在业务转发', correct: true, explanation: '旁路观测故障只影响可见性；先确认业务正例仍成立，再沿观察口、collector 与 SIEM 找缺失。' },
+          { id: 'c', label: '业务变慢但不断，说明镜像仍在工作', explanation: '观察口故障不会改变业务转发路径，也不代表副本仍在产生。' },
         ],
-        explanation: '端口镜像属于旁路复制，观察口故障不影响业务转发。',
+        explanation: '端口镜像属于旁路复制，观察口 shutdown 后业务仍按原路径转发；监控缺失要沿观察口、collector 与 SIEM 逐段查，而不是归因业务中断。',
       },
       {
         id: 'obs-open-three-breaks',
         kind: 'open',
         reviewStepIds: ['obs-step-mirror', 'obs-step-loss'],
         prompt: '业务通但监控平台没有日志，列出三个可能的断点及各自的验证方法。',
-        hint: '从镜像源、观察口、采集器、SIEM 四个环节想。',
-        explanation: '可能断点包括镜像源选错、观察口或链路故障、采集器过滤或缓冲问题、SIEM 入库失败。验证方法是逐段对比源口计数、观察口计数、采集器收包与 SIEM 索引。',
+        hint: '从镜像源、镜像方向、观察口、采集器、SIEM 五个环节想。',
+        explanation: '可能断点包括镜像源选错或方向只配了单侧、观察口或链路故障、采集器过滤或缓冲丢副本、SIEM 入库失败。验证方法是先用业务正例确认转发正常，再逐段对比 G0/0/1 源口计数、G0/0/23 观察口计数、collector 网卡与 pcap 计数、SIEM 索引；同时核对五元组过滤是否把目标业务滤掉。',
       },
     ],
     summary: [
       '业务转发路径与镜像副本路径相互独立。',
-      '镜像配置要核对源接口、观察口与方向。',
-      '采集器与 SIEM 都可能让已到达的流量不可见。',
-      '旁路观测故障不影响业务，但会形成监控盲区。',
+      '镜像要核对源接口 G0/0/1、观察口 G0/0/23 与 both 方向；mirror 与 collector 不在转发路径上。',
+      '单向镜像只能看到一侧，五元组过滤决定副本里留下哪条业务。',
+      '观察口容量不足或采集器缓冲不足会丢副本，业务本身不受影响。',
+      '采集器与 SIEM 都可能让已到达的流量不可见，逐段计数才能定位。',
+      'TLS 下只能看到元数据与握手，镜像不能解密应用数据。',
+      '故障后业务仍通而观测缺失，恢复要同时确认业务正例与副本回来。',
     ],
     misconceptions: [
       { wrong: '业务正常就说明镜像配置正确。', right: '镜像路径独立，业务正常时镜像仍可能完全没产生副本。' },
       { wrong: '观察口 Down 会中断业务。', right: '端口镜像不参与转发，观察口故障只影响观测。' },
       { wrong: '采集器收到包就一定能在 SIEM 看到。', right: '采集器过滤、缓冲与 SIEM 入库都可能丢失数据。' },
+      { wrong: '只配 inbound 也能还原完整会话。', right: 'inbound 只复制进入源口的请求侧，响应离开源口属于 outbound，需要 both 才完整。' },
+      { wrong: '端口镜像能捕获全部流量。', right: '观察口容量、采集器缓冲与过滤都会丢副本，镜像不保证全量。' },
+      { wrong: '抓到 HTTPS 包就能看到明文内容。', right: '镜像复制的是 TLS 密文，最多看到 IP、端口、握手元数据与包长，不能还原应用数据。' },
     ],
     sources: [
       { title: 'RFC 7011 Specification of the IP Flow Information Export Protocol', url: 'https://www.rfc-editor.org/rfc/rfc7011', note: '流观测与导出模型。' },
